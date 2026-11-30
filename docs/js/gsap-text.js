@@ -1,6 +1,9 @@
-// Lazily imported by motion-loader.js once the first story card approaches.
-// Builds GSAP ScrollTrigger timelines for every remaining card: the headline
-// lifts out of a clip mask while supporting content follows on a stagger.
+// Lazily imported by motion-loader.js once the first card approaches.
+// Builds GSAP ScrollTrigger timelines for every div.card on the page: the card
+// lifts into place while its headline lifts out of a clip mask and supporting
+// content follows on a stagger. The hero is skipped here because the loader
+// animates it immediately.
+const CARD = 'div.card';
 const TEXT = ['.k', 'h1', 'h2', 'h3', '.big', '.hero-intro'].join(',');
 const EXTRAS = [
   '.tiles .tile',
@@ -18,8 +21,8 @@ export function initCardTextMotion() {
   const { gsap, ScrollTrigger } = window;
   if (!gsap || !ScrollTrigger) return;
 
-  // Reduced motion gets a short opacity-only fade instead of the full clipped
-  // lift, so the reveal is still perceptible without large movement.
+  // Reduced motion gets short opacity-only fades instead of the full clipped
+  // lift, so the reveals are still perceptible without large movement.
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const hiddenText = reduced
     ? { opacity: 0 }
@@ -40,23 +43,30 @@ export function initCardTextMotion() {
       };
   const fade = { duration: 0.35, ease: 'none' };
 
+  // Keep this entrance in sync with hiddenCard / shownCard in motion-loader.js
+  // so every div.card, in a step or not, reveals identically.
+  const cardHidden = reduced
+    ? { opacity: 0 }
+    : { opacity: 0, y: 26, scale: 0.985, transformOrigin: '50% 50%' };
+  const cardShown = reduced
+    ? { opacity: 1, ...fade }
+    : { opacity: 1, y: 0, scale: 1, duration: 0.9 };
+
   const hero = document.getElementById('hero');
-  const steps = [...document.querySelectorAll('.step')].filter((step) => step !== hero);
+  const heroCard = hero?.querySelector(':scope > div.card') || hero?.querySelector('div.card');
+  const cards = [...document.querySelectorAll(CARD)].filter((card) => card !== heroCard);
 
-  steps.forEach((step) => {
-    const card = step.querySelector(':scope > .card') || step.querySelector('.card');
-    if (!card) return;
-
+  cards.forEach((card) => {
     const text = unique([...card.querySelectorAll(TEXT)]);
     const extras = [...card.querySelectorAll(EXTRAS)];
 
-    gsap.set(card, reduced ? { opacity: 0 } : { opacity: 0, y: 26 });
+    gsap.set(card, cardHidden);
     if (text.length) gsap.set(text, hiddenText);
     if (extras.length) gsap.set(extras, { opacity: 0, ...(reduced ? {} : { y: 18 }) });
 
-    // Trigger on the card itself (not the full-height section). The card is
-    // vertically centred in a 100vh step, so a step-based trigger fires while
-    // the card is still a viewport away and the animation is missed.
+    // Trigger on the card itself (not a surrounding full-height step). Cards
+    // are centred in 100vh sections, so a step-based trigger fires while the
+    // card is still a viewport away and the animation is missed.
     const tl = gsap.timeline({
       scrollTrigger: {
         trigger: card,
@@ -68,7 +78,7 @@ export function initCardTextMotion() {
       defaults: { ease: 'expo.out' },
     });
 
-    tl.to(card, reduced ? { opacity: 1, ...fade } : { opacity: 1, y: 0, duration: 0.9 }, 0);
+    tl.to(card, { ...cardShown }, 0);
     if (text.length) {
       tl.to(
         text,

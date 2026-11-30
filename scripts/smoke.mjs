@@ -348,8 +348,11 @@ try {
     loaderSource.includes('ScrollTrigger.create') &&
     loaderSource.includes('prefers-reduced-motion: reduce') &&
     cardSource.includes('export function initCardTextMotion') &&
+    cardSource.includes("const CARD = 'div.card'") &&
+    cardSource.includes('document.querySelectorAll(CARD)') &&
     cardSource.includes('trigger: card') &&
     cssText.includes('.gsap-pending') &&
+    cssText.includes('.gsap-pending div.card') &&
     cssText.includes('.hero-ready'));
 
   // ------------------------------------------------------------------ theming

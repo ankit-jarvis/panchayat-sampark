@@ -1,5 +1,5 @@
-// Boots the hero entrance immediately, then lazy-imports the card text module
-// as the first story card approaches. ScrollTrigger drives the import, so no
+// Boots the hero card entrance immediately, then lazy-imports the card motion
+// module as the first card approaches. ScrollTrigger drives the import, so no
 // animation code is fetched until the reader actually starts scrolling.
 (() => {
   const root = document.documentElement;
@@ -22,6 +22,7 @@
 
   const TEXT = ['.k', 'h1', 'h2', 'h3', '.big', '.hero-intro'].join(',');
   const hero = document.getElementById('hero');
+  const heroCard = hero?.querySelector(':scope > div.card') || hero?.querySelector('div.card');
   const hidden = reduced
     ? { opacity: 0 }
     : {
@@ -41,19 +42,21 @@
         duration: 1.1,
         stagger: 0.14,
       };
+  // Keep this entrance in sync with cardHidden / cardShown in gsap-text.js so
+  // the hero and every later div.card reveal look identical.
+  const hiddenCard = reduced
+    ? { opacity: 0 }
+    : { opacity: 0, y: 26, scale: 0.985, transformOrigin: '50% 50%' };
+  const shownCard = reduced
+    ? { opacity: 1, duration: 0.35, ease: 'none' }
+    : { opacity: 1, y: 0, scale: 1, duration: 0.9 };
 
-  if (hero) {
-    const card = hero.querySelector(':scope > .card') || hero.querySelector('.card');
+  if (heroCard) {
     const text = [...new Set([...hero.querySelectorAll(TEXT)])];
-    if (card) {
-      gsap.set(card, reduced ? { opacity: 0 } : { opacity: 0, y: 18 });
-      if (text.length) gsap.set(text, hidden);
-      const intro = gsap.timeline({ defaults: { ease: 'expo.out' } }).to(
-        card,
-        reduced ? { opacity: 1, duration: 0.35, ease: 'none' } : { opacity: 1, y: 0, duration: 0.8 },
-      );
-      if (text.length) intro.to(text, shown, reduced ? 0 : 0.1);
-    }
+    gsap.set(heroCard, hiddenCard);
+    if (text.length) gsap.set(text, hidden);
+    const intro = gsap.timeline({ defaults: { ease: 'expo.out' } }).to(heroCard, shownCard);
+    if (text.length) intro.to(text, shown, reduced ? 0 : 0.1);
   }
 
   // The hero is ready, but keep later cards masked until their animation
@@ -72,12 +75,16 @@
         root.classList.remove('gsap-pending');
       })
       .catch((error) => {
-        console.error('Card text animation failed to load:', error);
+        console.error('Card animation failed to load:', error);
         root.classList.remove('gsap-pending');
       });
   }
 
-  const firstCard = document.querySelector('.step:not(#hero)');
+  // Any div.card outside the hero can be the first one on the page; the lazy
+  // module then animates every card, not only the scrollytelling steps.
+  const firstCard = [...document.querySelectorAll('div.card')].find(
+    (card) => card !== heroCard,
+  );
   if (firstCard) {
     ScrollTrigger.create({
       trigger: firstCard,
