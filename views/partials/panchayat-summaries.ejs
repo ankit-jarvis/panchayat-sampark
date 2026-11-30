@@ -10,6 +10,9 @@
   const vistarak = overview.vistarak || {};
   const rlbPosts = overview.rlbPosts || [];
   const ulbPosts = overview.ulbPosts || [];
+  const feedback = vm.gpFeedback || [];
+  const gpCallingDone = feedback.filter((entry) => entry.gpCalling).length;
+  const blockCallingDone = feedback.filter((entry) => entry.blockCalling).length;
 %>
 <section class="step step-summaries" data-m="panchayat-summaries" data-map-hidden id="panchayat-summaries">
   <div class="card summaries-card">
@@ -145,6 +148,36 @@
             <td><%= num(entry.notMarked) %></td>
             <td><%= num(entry.singleBooth) %></td>
             <td><%= num(entry.multipleBooths) %></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="summary-title">GP फ़ीडबैक कॉलिंग</h3>
+    <div class="summary-kpis" role="group" aria-label="GP फ़ीडबैक कॉलिंग की मुख्य संख्याएँ">
+      <div class="summary-kpi"><b><%= num(feedback.length) %></b><span>ज़िले</span></div>
+      <div class="summary-kpi"><b><%= num(blockCallingDone) %></b><span>ब्लॉक प्रमुख: Done</span></div>
+      <div class="summary-kpi"><b><%= num(gpCallingDone) %></b><span>ग्राम प्रधान: Done</span></div>
+      <div class="summary-kpi"><b><%= num(feedback.reduce((sum, entry) => sum + entry.dataPanchayats, 0)) %></b><span>डेटा में GP</span></div>
+    </div>
+
+    <div class="summary-scroll">
+      <table class="summary-table">
+        <thead>
+          <tr>
+            <th scope="col">ज़िला</th><th scope="col">ब्लॉक</th><th scope="col">GP</th>
+            <th scope="col">डेटा GP</th><th scope="col">कवरेज</th>
+            <th scope="col">ब्लॉक प्रमुख</th><th scope="col">ग्राम प्रधान</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% feedback.forEach((entry) => { %>
+          <tr>
+            <th scope="row"><%= entry.district %></th>
+            <td><%= num(entry.blocks) %></td><td><%= num(entry.panchayats) %></td>
+            <td><%= num(entry.dataPanchayats) %></td><td><%= entry.coverage.toFixed(1) %>%</td>
+            <td><%= entry.blockCalling || '—' %></td><td><%= entry.gpCalling || '—' %></td>
           </tr>
           <% }) %>
         </tbody>

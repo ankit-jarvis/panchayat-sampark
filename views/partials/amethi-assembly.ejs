@@ -29,6 +29,13 @@
           <b><%= num(ac.villages) %> गाँव</b> · <%= num(ac.booths) %> बूथ ·
           <%= num(ac.gps) %> ग्राम पंचायत · <%= num(ac.blocks) %> ब्लॉक
         </span>
+        <% if (ac.profile) { %>
+        <span class="amethi-ac-profile">
+          <% if (ac.profile.focus) { %><em>फोकस AC</em> · <% } %>
+          <%= num(ac.profile.karyakarta) %> कार्यकर्ता · <%= num(ac.profile.primary) %> प्राइमरी · <%= num(ac.profile.voters) %> वोटर
+          <% if (ac.profile.party) { %> · <%= ac.profile.party %><% } %>
+        </span>
+        <% } %>
         <span class="amethi-ac-action">मानचित्र और गाँव विवरण खोलें →</span>
       </button>
       <% }) %>

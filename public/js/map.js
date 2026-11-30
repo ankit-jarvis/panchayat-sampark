@@ -70,6 +70,18 @@ export function createMap({ boot }) {
     (boot.trackerDistricts || []).map((row) => [districtKeyOf(row[0]), row]),
   );
   const trackerOf = (name) => trackerDistricts.get(districtKeyOf(name));
+  // More cuts from the same tracker: zone team targets, district GP-feedback
+  // calling progress and AC-level campaign metrics.
+  const zoneAppointments = new Map(
+    (boot.zoneAppointments || []).map((row) => [row[0], row]),
+  );
+  const gpFeedback = new Map(
+    (boot.gpFeedback || []).map((row) => [districtKeyOf(row[0]), row]),
+  );
+  const acProfileByNo = new Map((boot.acProfiles || []).map((row) => [row[0], row]));
+  const feedbackOf = (name) => gpFeedback.get(districtKeyOf(name));
+  const feedbackPct = (row) =>
+    row && row[2] ? Math.min(100, (row[4] / row[2]) * 100) : 0;
   const overview = boot.overview || {};
   const pcAgg = new Map((boot.pc || []).map((p) => [p[0], p]));
 
@@ -145,6 +157,11 @@ export function createMap({ boot }) {
     (boot.pc || []).map((p) => p[2]),
     ORANGE,
   );
+  const feedbackValues = [...gpFeedback.values()].map(feedbackPct).filter((value) => value > 0);
+  const feedbackScale = d3.scaleQuantile(
+    feedbackValues.length ? feedbackValues : [0, 100],
+    ORANGE,
+  );
 
   let onAcClick = () => {};
   let onVillageClick = () => {};
@@ -169,6 +186,18 @@ export function createMap({ boot }) {
   function districtTipText(feature) {
     const agg = districtAggOf(feature);
     const name = agg?.[0] ?? feature.properties.dtname ?? 'ज़िला';
+    const feedback = feedbackOf(name);
+    const feedbackLine = feedback
+      ? `\nGP फ़ीडबैक: ${feedbackPct(feedback).toFixed(1)}% (${fmt(feedback[4])}/${fmt(feedback[2])}) · ` +
+        `ब्लॉक प्रमुख ${feedback[5] || '—'} · ग्राम प्रधान ${feedback[6] || '—'}`
+      : '';
+    if (state.mode === 'feedback') {
+      return (
+        `${name} · GP कवरेज ${feedback ? feedbackPct(feedback).toFixed(1) : '0.0'}%\n` +
+        `${feedback ? `${fmt(feedback[4])}/${fmt(feedback[2])} GP · ${fmt(feedback[3])}/${fmt(feedback[1])} ब्लॉक डेटा में` : 'ट्रैकर में डेटा नहीं'}` +
+        `${feedbackLine}\nक्लिक: ज़िला चुनें`
+      );
+    }
     if (state.mode !== 'panchayat') {
       return `${name} · ${fmt(agg?.[1] ?? 0)} बूथ · ${fmt(agg?.[2] ?? 0)} गाँव`;
     }
@@ -183,7 +212,7 @@ export function createMap({ boot }) {
       : '';
     return (
       `${name} · ${fmt(value)} ${tier?.districtMetric ?? ''} · ${tier?.metricLabel ?? ''}\n` +
-      `${fmt(agg?.[2] ?? 0)} गाँव · ${blocks} · ${fmt(agg?.[5] ?? 0)} GP${trackerLine}\n` +
+      `${fmt(agg?.[2] ?? 0)} गाँव · ${blocks} · ${fmt(agg?.[5] ?? 0)} GP${trackerLine}${feedbackLine}\n` +
       `क्लिक: ज़िला चुनें`
     );
   }
@@ -335,11 +364,17 @@ export function createMap({ boot }) {
       .attr('class', 'ac')
       .attr('d', path)
       .on('mousemove', (event, d) => {
-        const ac = acMeta.get(Number(d.properties.AC_NO));
+        const no = Number(d.properties.AC_NO);
+        const ac = acMeta.get(no);
+        const profile = acProfileByNo.get(no);
+        const profileLine = profile
+          ? `\n${profile[1] ? 'फोकस AC · ' : ''}${fmt(profile[5])} कार्यकर्ता · ${fmt(profile[6])} प्राइमरी · ${fmt(profile[8])} वोटर` +
+            (profile[9] ? ` · ${profile[9]} (${profile[10]})` : '')
+          : '';
         showTip(
           event,
           `${ac?.[1] ?? d.properties.AC_NAME} · ${ac?.[2] ?? d.properties.DIST_NAME} · ` +
-            `${fmt(ac?.[3] ?? 0)} बूथ · ${fmt(ac?.[4] ?? 0)} गाँव\nक्लिक: गाँव नक्शा खोलेगा`,
+            `${fmt(ac?.[3] ?? 0)} बूथ · ${fmt(ac?.[4] ?? 0)} गाँव${profileLine}\nक्लिक: गाँव नक्शा खोलेगा`,
         );
       })
       .on('mouseleave', hideTip)
@@ -422,17 +457,21 @@ export function createMap({ boot }) {
   // ------------------------------------------------------------------- zones
   function zoneTipText(feature) {
     const p = feature.properties;
+    const team = zoneAppointments.get(p.name);
+    const teamLine = team ? `\nविधानसभा टीम: ${fmt(team[2])}/${fmt(team[1])}` : '';
     return (
       `${p.name} · ${fmt(p.appointed)} नियुक्तियाँ\n` +
-      `कुल ${fmt(cache.zones?.total || 0)} का ${p.share}% हिस्सा`
+      `कुल ${fmt(cache.zones?.total || 0)} का ${p.share}% हिस्सा${teamLine}`
     );
   }
 
   function zoneDescription() {
     if (!cache.zones) return defaultDesc;
-    const parts = cache.zones.features.map(
-      (f) => `${f.properties.name} ${fmt(f.properties.appointed)} नियुक्तियाँ, ${f.properties.share}%`,
-    );
+    const parts = cache.zones.features.map((f) => {
+      const team = zoneAppointments.get(f.properties.name);
+      const teamText = team ? `, विधानसभा टीम ${fmt(team[2])}/${fmt(team[1])}` : '';
+      return `${f.properties.name} ${fmt(f.properties.appointed)} नियुक्तियाँ, ${f.properties.share}%${teamText}`;
+    });
     return `कुल ${fmt(cache.zones.total)} नियुक्तियों (प्रदेश स्तर सहित) की क्षेत्रवार हिस्सेदारी: ${parts.join('; ')}।`;
   }
 
@@ -586,6 +625,13 @@ export function createMap({ boot }) {
 
   // ------------------------------------------------------------------- scales
   function districtColor(feature) {
+    if (state.mode === 'feedback') {
+      const row = feedbackOf(
+        districtAggOf(feature)?.[0] ?? feature.properties.dtname,
+      );
+      const value = feedbackPct(row);
+      return value > 0 ? feedbackScale(value) : '#2a2a2a';
+    }
     if (state.mode === 'panchayat') {
       const agg = districtAggOf(feature);
       const tier = tierById.get(state.tier);
@@ -618,14 +664,18 @@ export function createMap({ boot }) {
       layers.districts
         .selectAll('path')
         .style('fill', (d) =>
-          state.mode === 'dt' || state.mode === 'panchayat' ? districtColor(d) : null,
+          state.mode === 'dt' || state.mode === 'panchayat' || state.mode === 'feedback'
+            ? districtColor(d)
+            : null,
         );
       layers.parliament
         .selectAll('path')
         .style('fill', (d) => (state.mode === 'pc' ? pcColor(d) : null));
       layers.assembly
         .selectAll('path')
-        .style('fill', (d) => (state.mode === 'panchayat' ? 'none' : acColor(d)));
+        .style('fill', (d) =>
+          state.mode === 'panchayat' || state.mode === 'feedback' ? 'none' : acColor(d),
+        );
       return;
     }
     layers.districts
@@ -633,7 +683,9 @@ export function createMap({ boot }) {
       .transition()
       .duration(duration)
       .style('fill', (d) =>
-        state.mode === 'dt' || state.mode === 'panchayat' ? districtColor(d) : null,
+        state.mode === 'dt' || state.mode === 'panchayat' || state.mode === 'feedback'
+          ? districtColor(d)
+          : null,
       );
 
     layers.parliament
@@ -646,7 +698,9 @@ export function createMap({ boot }) {
       .selectAll('path')
       .transition()
       .duration(duration)
-      .style('fill', (d) => (state.mode === 'panchayat' ? 'none' : acColor(d)));
+      .style('fill', (d) =>
+        state.mode === 'panchayat' || state.mode === 'feedback' ? 'none' : acColor(d),
+      );
   }
 
   // ------------------------------------------------------------------- legend
@@ -678,6 +732,9 @@ export function createMap({ boot }) {
     } else if (mode === 'dt') {
       title = 'बूथ प्रति ज़िला';
       items = quantileItems(districtScale, (v) => fmt(v));
+    } else if (mode === 'feedback') {
+      title = 'GP फ़ीडबैक कवरेज';
+      items = quantileItems(feedbackScale, (v) => `${Math.round(v)}%`);
     } else if (mode === 'panchayat') {
       const tier = tierById.get(state.tier);
       title = `${tier?.label ?? 'पंचायत'} · ${tier?.metricLabel ?? ''}`;
@@ -744,11 +801,34 @@ export function createMap({ boot }) {
         (a, b) => b.properties.share - a.properties.share,
       );
       const lead = zones[0];
+      const teamTotal = [...zoneAppointments.values()].reduce(
+        (sum, row) => ({ target: sum.target + row[1], appointed: sum.appointed + row[2] }),
+        { target: 0, appointed: 0 },
+      );
       statEl.innerHTML =
         `<b>${fmt(cache.zones.total)}</b> नियुक्तियाँ · <b>${zones.length}</b> क्षेत्र · ` +
-        `सबसे बड़ा हिस्सा ${escHtml(lead.properties.name)} ${lead.properties.share}%`;
+        `सबसे बड़ा हिस्सा ${escHtml(lead.properties.name)} ${lead.properties.share}%` +
+        (teamTotal.target
+          ? ` · विधानसभा टीम <b>${fmt(teamTotal.appointed)}/${fmt(teamTotal.target)}</b>`
+          : '');
     } else if (mode === 'dt') {
       statEl.innerHTML = `<b>${fmt(totals.districts)}</b> ज़िले · <b>${fmt(totals.booths)}</b> बूथ · ज़िले पर बूथ संख्या`;
+    } else if (mode === 'feedback') {
+      const selected = state.district ? feedbackOf(state.district) : null;
+      if (selected) {
+        statEl.innerHTML =
+          `<b>${escHtml(districtAgg.get(state.district)?.[0] ?? state.district)}</b> · ` +
+          `GP कवरेज <b>${feedbackPct(selected).toFixed(1)}%</b> · ` +
+          `${fmt(selected[4])}/${fmt(selected[2])} GP · ग्राम प्रधान ${selected[6] || '—'}`;
+      } else {
+        const rows = [...gpFeedback.values()];
+        const gpDone = rows.filter((row) => row[6]).length;
+        const blockDone = rows.filter((row) => row[5]).length;
+        const dataGps = rows.reduce((sum, row) => sum + row[4], 0);
+        statEl.innerHTML =
+          `<b>${fmt(gpDone)}</b> ज़िलों में ग्राम प्रधान कॉलिंग Done · ` +
+          `<b>${fmt(blockDone)}</b> ब्लॉक प्रमुख · <b>${fmt(dataGps)}</b> GP डेटा में`;
+      }
     } else if (mode === 'panchayat') {
       const tier = tierById.get(state.tier);
       const agg = state.district ? districtAgg.get(state.district) : null;
@@ -775,8 +855,13 @@ export function createMap({ boot }) {
       statEl.innerHTML = `<b>${fmt(totals.subdistricts)}</b> तहसील · ${fmt(totals.blocks)} ब्लॉक`;
     } else if (mode === 'drill') {
       const ac = state.selected ? acMeta.get(state.selected) : null;
+      const profile = state.selected ? acProfileByNo.get(state.selected) : null;
       statEl.innerHTML = ac
-        ? `<b>${ac[1]}</b> · ${ac[2]} · ${fmt(ac[3])} बूथ · ${fmt(ac[4])} गाँव`
+        ? `<b>${ac[1]}</b> · ${ac[2]} · ${fmt(ac[3])} बूथ · ${fmt(ac[4])} गाँव` +
+          (profile
+            ? ` · ${fmt(profile[5])} कार्यकर्ता · ${fmt(profile[6])} प्राइमरी · ${fmt(profile[8])} वोटर` +
+              (profile[1] ? ' · फोकस AC' : '')
+            : '')
         : `विधानसभा चुनें · गाँव बहुभुज + GP सीमा`;
     } else if (mode === 'network') {
       statEl.innerHTML = `गाँव · लिंक = साझा ग्राम पंचायत`;
@@ -892,14 +977,14 @@ export function createMap({ boot }) {
     // dark polygons cover the zone fills. The panchayat view does the same for
     // the district choropleth.
     const zoneView = mode === 'campaign';
-    const districtPick = mode === 'panchayat';
+    const districtPick = mode === 'panchayat' || mode === 'feedback';
     const outlineHidden = zoneView || districtPick;
     layers.zones.style('display', zoneView ? null : 'none');
     layers.districts.style('display', zoneView ? 'none' : null);
     layers.subdistricts.style('display', mode === 'sd' ? null : 'none');
     layers.grid.style('display', mode === 'villages' ? null : 'none');
     layers.villages.style('display', mode === 'drill' ? null : 'none');
-    layers.tiers.style('display', districtPick ? null : 'none');
+    layers.tiers.style('display', mode === 'panchayat' ? null : 'none');
     layers.parliament.style('display', outlineHidden ? 'none' : null);
     layers.assembly.style('display', outlineHidden ? 'none' : null);
     layers.hq.style('display', state.hq ? null : 'none');

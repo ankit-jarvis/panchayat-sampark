@@ -11,6 +11,23 @@
       <div class="team-kpi"><b><%= num(vm.trackerSummary.vidhanSabha.appointed) %>/<%= num(vm.trackerSummary.vidhanSabha.target) %></b><span>विधानसभा टीम</span></div>
     </div>
 
+    <h3 class="summary-title">क्षेत्रवार विधानसभा टीम</h3>
+    <div class="summary-scroll">
+      <table class="summary-table">
+        <thead>
+          <tr><th scope="col">क्षेत्र</th><th scope="col">लक्ष्य</th><th scope="col">नियुक्त</th><th scope="col">शेष</th></tr>
+        </thead>
+        <tbody>
+          <% vm.zoneAppointments.forEach((zone) => { %>
+          <tr>
+            <th scope="row"><%= zone.zone %></th>
+            <td><%= num(zone.target) %></td><td><%= num(zone.appointed) %></td><td><%= num(zone.pending) %></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+
     <div class="team-bar" role="group" aria-label="टीम संरचना नियंत्रण">
       <label class="sr" for="team-search">नाम, ज़िला या विधानसभा खोजें</label>
       <input type="search" id="team-search" placeholder="नाम, ज़िला या विधानसभा खोजें" autocomplete="off">

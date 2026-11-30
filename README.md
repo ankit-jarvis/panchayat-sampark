@@ -111,6 +111,15 @@ ACs it contains, and narrows the AC dropdown to those constituencies; opening an
 AC or searching for a village keeps the filter in sync. The source file is only
 read at build/store load time — the browser receives a compact 80-row list.
 
+The tracker's remaining cuts are now materialised too. `Data Summary`'s
+zone-wise team table drives the zone tooltips and the team card; `GP Feedback
+Calling` gives every district a GP-data-coverage choropleth (`GP फ़ीडबैक` layer)
+and a calling-status table; `Sheet7` joined to `Meta Data Summary` supplies AC
+focus flags, karyakarta/primary-member/voter counts, MLA and party in the
+assembly comparison rows, AC tooltips and the drill-down readout. All three
+are extracted by `scripts/build-panchayat-summaries.py` and travel in the
+compact `boot` payload, so the static build and the Express page stay in sync.
+
 ## Data caveats (shown in the UI, not hidden)
 
 - **The village ↔ booth join is approximate.** Booth rows carry transliterated

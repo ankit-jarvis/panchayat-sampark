@@ -136,6 +136,9 @@ def load_sheets():
                 "Zila_wise_Panchayat_Summary",
                 "Panchayat - Data Summary",
                 "Prateek",
+                "Meta Data Summary",
+                "Sheet7",
+                "GP Feedback Calling",
             }:
                 continue
             target = targets[sheet.attrib[REL_NS]].lstrip("/")
@@ -501,6 +504,102 @@ def build_district_wards(rows):
     return entries
 
 
+def build_zone_appointments(rows):
+    """Zone-wise Vidhan Sabha team targets from the Data Summary sheet."""
+    start = next(
+        (
+            row_number
+            for row_number, cells in sorted(rows.items())
+            if "Zone-wise Appointment" in " ".join(cells.values())
+        ),
+        None,
+    )
+    if start is None:
+        return []
+    entries = []
+    for row_number, cells in sorted(rows.items()):
+        if row_number <= start:
+            continue
+        zone = cells.get("A", "")
+        if not zone or zone == "Total":
+            break
+        target = number(cells.get("B"))
+        appointed = number(cells.get("C"))
+        if not target and not appointed:
+            continue
+        entries.append(
+            {
+                "zone": zone,
+                "target": target,
+                "appointed": appointed,
+                "pending": number(cells.get("D")) or max(0, target - appointed),
+            }
+        )
+    return entries
+
+
+def build_gp_feedback(rows):
+    """District-level GP-feedback calling progress from the workbook."""
+    entries = []
+    for row_number, cells in sorted(rows.items()):
+        if row_number < 2:
+            continue
+        district = cells.get("B", "")
+        if not district:
+            continue
+        blocks = number(cells.get("C"))
+        panchayats = number(cells.get("D"))
+        if not blocks and not panchayats:
+            continue
+        entries.append(
+            {
+                "district": district,
+                "blocks": blocks,
+                "panchayats": panchayats,
+                "dataBlocks": number(cells.get("E")),
+                "dataPanchayats": number(cells.get("F")),
+                "blockCalling": cells.get("G", ""),
+                "gpCalling": cells.get("H", ""),
+            }
+        )
+    entries.sort(key=lambda item: item["district"])
+    return entries
+
+
+def build_ac_profiles(rows, meta_rows):
+    """AC-level campaign metrics, joined to MLA/party details by AC number."""
+    meta = {}
+    for cells in meta_rows.values():
+        ac_no = number(cells.get("B"))
+        if ac_no:
+            meta[ac_no] = cells
+    profiles = []
+    for cells in rows.values():
+        no = number(cells.get("A"))
+        if not no:
+            continue
+        details = meta.get(no, {})
+        profiles.append(
+            {
+                "no": no,
+                "name": cells.get("B", ""),
+                "category": cells.get("C", "") or details.get("K", ""),
+                "focus": bool(number(cells.get("D"))),
+                "mandal": number(cells.get("E")),
+                "sk": number(cells.get("F")),
+                "booths": number(cells.get("G")),
+                "karyakarta": number(cells.get("H")),
+                "primary": number(cells.get("I")),
+                "primaryWithout": number(cells.get("J")),
+                "voters": number(cells.get("K")),
+                "mla": details.get("I", ""),
+                "party": details.get("J", ""),
+            }
+        )
+    profiles.sort(key=lambda item: item["no"])
+    return profiles
+
+
 def build():
     sheets = load_sheets()
     overview = build_overview(sheets["Data Summary"])
@@ -509,6 +608,9 @@ def build():
     bjp = build_bjp(sheets["Panchayat - Data Summary"])
     district_wards = build_district_wards(sheets["Prateek"])
     district_tracker = build_district_tracker(sheets["Zila_wise_Panchayat_Summary"])
+    zone_appointments = build_zone_appointments(sheets["Data Summary"])
+    gp_feedback = build_gp_feedback(sheets["GP Feedback Calling"])
+    ac_profiles = build_ac_profiles(sheets["Sheet7"], sheets["Meta Data Summary"])
     payload = {
         "overview": overview,
         "districts": district_tracker,
@@ -517,6 +619,9 @@ def build():
         "dataMatchingTotals": matching_totals,
         "bjp": bjp,
         "districtWards": district_wards,
+        "zoneAppointments": zone_appointments,
+        "gpFeedback": gp_feedback,
+        "acProfiles": ac_profiles,
     }
     TARGET.parent.mkdir(parents=True, exist_ok=True)
     TARGET.write_text(
@@ -526,6 +631,8 @@ def build():
         f"{TARGET.relative_to(ROOT)}: {len(matching)} local bodies, "
         f"{len(bjp)} designated posts, {len(district_wards)} districts, " +
         f"{overview['elected']['total']} elected reps, " +
+        f"{len(zone_appointments)} zones, {len(gp_feedback)} districts, " +
+        f"{len(ac_profiles)} AC profiles, " +
         f"three-tier heads " + ", ".join(str(value["head"]) for value in overview["threeTier"].values())
     )
 

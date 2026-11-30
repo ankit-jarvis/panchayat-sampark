@@ -153,6 +153,19 @@ try {
   const summaryData = JSON.parse(readFileSync(new URL('../public/panchayat-summaries.json', import.meta.url), 'utf8'));
   const trackerSummary = JSON.parse(readFileSync(new URL('../public/tracker-summary.json', import.meta.url), 'utf8'));
 
+  check('tracker zone, GP-feedback and AC-profile cuts are materialised',
+    summaryData.zoneAppointments?.length === 6 &&
+    summaryData.gpFeedback?.length === 75 &&
+    summaryData.acProfiles?.length === 403 &&
+    summaryData.zoneAppointments.reduce((sum, row) => sum + row.appointed, 0) === 403 &&
+    summaryData.acProfiles.filter((row) => row.focus).length === 122);
+  check('map and dashboard use the new tracker cuts',
+    mapSource.includes('gpFeedback') && mapSource.includes('zoneAppointments') &&
+    mapSource.includes('acProfileByNo') &&
+    mainSource.includes('acProfileByNo') &&
+    html.includes('क्षेत्रवार विधानसभा टीम') && html.includes('GP फ़ीडबैक कॉलिंग') &&
+    html.includes('data-layer="feedback"'));
+
   // Selecting a Lok Sabha seat replaces the zone labels with its own appointment
   // callout plus the AC numbers that touch the seat boundary.
   const pcData = JSON.parse(readFileSync(new URL('../public/pc-appointments.json', import.meta.url), 'utf8'));

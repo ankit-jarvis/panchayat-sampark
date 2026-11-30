@@ -64,6 +64,7 @@ for (const ac of boot.acs) {
   if (!acsByDistrict.has(key)) acsByDistrict.set(key, []);
   acsByDistrict.get(key).push(ac);
 }
+const acProfileByNo = new Map((boot.acProfiles || []).map((row) => [row[0], row]));
 const districtSelect = document.querySelector('[data-district-select]');
 const assemblyChart = document.querySelector('[data-assembly-chart]');
 const assemblyLabel = document.querySelector('[data-assembly-label]');
@@ -81,18 +82,23 @@ function renderAssemblyDistrict(name, { syncSelect = true } = {}) {
   assemblyChart.innerHTML = rows
     .map((ac) => {
       const width = ((ac[4] / maxVillages) * 100).toFixed(1);
+      const profile = acProfileByNo.get(ac[0]);
+      const profileLine = profile
+        ? `<span class="amethi-ac-profile">${profile[1] ? '<em>फोकस AC</em> · ' : ''}${n(profile[5])} कार्यकर्ता · ${n(profile[6])} प्राइमरी · ${n(profile[8])} वोटर${profile[10] ? ` · ${esc(profile[10])}` : ''}</span>`
+        : '';
       return `
       <button
         class="amethi-ac-row"
         type="button"
         data-amethi-ac="${ac[0]}"
-        aria-label="${esc(ac[1])}, विधानसभा ${ac[0]}, ${n(ac[4])} गाँव, ${n(ac[3])} बूथ, ${n(ac[5])} ग्राम पंचायत, ${n(ac[10])} ब्लॉक। मानचित्र और गाँव विवरण खोलें।"
+        aria-label="${esc(ac[1])}, विधानसभा ${ac[0]}, ${n(ac[4])} गाँव, ${n(ac[3])} बूथ, ${n(ac[5])} ग्राम पंचायत, ${n(ac[10])} ब्लॉक${profile ? `, ${n(profile[5])} कार्यकर्ता, ${n(profile[8])} वोटर` : ''}। मानचित्र और गाँव विवरण खोलें।"
       >
         <span class="amethi-ac-top"><b>${esc(ac[1])}</b><small>विधानसभा ${ac[0]}</small></span>
         <span class="amethi-ac-track" aria-hidden="true"><i style="width: ${width}%"></i></span>
         <span class="amethi-ac-meta">
           <b>${n(ac[4])} गाँव</b> · ${n(ac[3])} बूथ · ${n(ac[5])} ग्राम पंचायत · ${n(ac[10])} ब्लॉक
         </span>
+        ${profileLine}
         <span class="amethi-ac-action">मानचित्र और गाँव विवरण खोलें →</span>
       </button>`;
     })
