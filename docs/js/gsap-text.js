@@ -9,6 +9,7 @@ const EXTRAS = [
   '.tiles .tile',
   '.team-kpi',
   '.summary-kpi',
+  '.summary-visual',
   '.tier-row',
   '.comp',
   '.ward-row',

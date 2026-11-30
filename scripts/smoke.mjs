@@ -472,6 +472,13 @@ try {
     html.includes('class="summary-kpis"') && html.includes('class="summary-table') &&
     html.includes('डेटा मिलान') && html.includes('BJP टैगिंग और परिणाम') &&
     summaryData.dataMatching.length === 4 && summaryData.bjp.length === 6);
+  check('panchayat summaries lead with charts and tuck tables into details',
+    html.includes('class="summary-visual summary-composition"') &&
+    html.includes('class="coverage-grid summary-visual"') &&
+    html.includes('class="match-viz summary-visual"') &&
+    html.includes('class="heatmap"') &&
+    html.includes('class="feedback-grid summary-visual"') &&
+    html.includes('class="summary-details"'));
   // The at-a-glance KPI group precedes the data-matching group; scope the
   // assertion to the latter so both tracker sections can coexist.
   const matchingStart = html.indexOf('aria-label="डेटा मिलान की मुख्य संख्याएँ"');

@@ -13,6 +13,35 @@
   const feedback = vm.gpFeedback || [];
   const gpCallingDone = feedback.filter((entry) => entry.gpCalling).length;
   const blockCallingDone = feedback.filter((entry) => entry.blockCalling).length;
+
+  // Small presentational helpers keep the markup below readable and ensure
+  // every bar is derived from the same tracker values as the source tables.
+  const seg = (part, total) =>
+    total ? Math.max(0, Math.min(100, (part / total) * 100)).toFixed(1) : '0.0';
+  const quality = (value) => (value >= 90 ? 'hi' : value >= 60 ? 'mid' : 'lo');
+  const heatLevel = (value, total) => {
+    const share = total ? value / total : 0;
+    return share >= 0.5 ? 'heat-4' : share >= 0.25 ? 'heat-3' : share >= 0.1 ? 'heat-2' : share > 0 ? 'heat-1' : 'heat-0';
+  };
+  const matchGroups = [
+    { label: 'प्राइमरी नाम मिलान', sub: 'प्राइमरी सदस्य', part: (row) => row.pmNameMatched, total: (row) => row.primaryMembers },
+    { label: 'बूथ भरा', sub: 'प्राइमरी सदस्य', part: (row) => row.pmBoothFilled, total: (row) => row.primaryMembers },
+    { label: 'SARAL नाम मिलान', sub: 'SARAL यूज़र', part: (row) => row.saralNameMatched, total: (row) => row.saralUsers },
+    { label: 'कार्यकर्ता नाम मिलान', sub: 'कार्यकर्ता', part: (row) => row.karyakartaNameMatched, total: (row) => row.karyakarta },
+    { label: 'कार्यकर्ता बूथ', sub: 'कार्यकर्ता', part: (row) => row.karyakartaBoothFilled, total: (row) => row.karyakarta },
+  ];
+  const bjpColumns = [
+    { key: 'taggedCalling', label: 'कॉलिंग' },
+    { key: 'taggedPhone', label: 'फ़ोन' },
+    { key: 'taggedArea', label: 'क्षेत्र' },
+    { key: 'contested', label: 'सविरोध' },
+    { key: 'lottery', label: 'लॉटरी' },
+    { key: 'uncontested', label: 'निर्विरोध' },
+    { key: 'vacant', label: 'रिक्त' },
+    { key: 'notMarked', label: 'अंकन नहीं' },
+    { key: 'singleBooth', label: 'एक बूथ' },
+    { key: 'multipleBooths', label: 'कई बूथ' },
+  ];
 %>
 <section class="step step-summaries" data-m="panchayat-summaries" data-map-hidden id="panchayat-summaries">
   <div class="card summaries-card">
@@ -27,49 +56,100 @@
       <div class="summary-kpi"><b><%= num(vistarak.target) %></b><span>प्रवासी विस्तारक</span></div>
     </div>
 
-    <div class="summary-scroll">
-      <table class="summary-table">
-        <thead>
-          <tr><th scope="col">संकेतक</th><th scope="col">संख्या / विवरण</th></tr>
-        </thead>
-        <tbody>
-          <tr><th scope="row">विधानसभा · पूर्ण ग्रामीण / आंशिक शहरी / पूर्ण शहरी</th><td><%= num(ac.fullyRural) %> / <%= num(ac.partlyUrban) %> / <%= num(ac.fullyUrban) %></td></tr>
-          <tr><th scope="row">क्षेत्र / ज़िले (संगठनात्मक)</th><td><%= num(org.zones) %> / <%= num(org.zilas) %></td></tr>
-          <tr><th scope="row">विस्तारक · क्लस्टर + लोकसभा</th><td><%= num(vistarak.target) %> (<%= num(vistarak.cluster) %> + <%= num(vistarak.pravasi) %>)</td></tr>
-          <tr><th scope="row">विस्तारकों के राज्य</th><td><%= vistarak.states %></td></tr>
-        </tbody>
-      </table>
+    <div class="summary-visual summary-composition" role="group" aria-label="प्रतिनिधि और विधानसभा संरचना">
+      <div class="composition-block viz-row">
+        <div class="composition-head"><b>निर्वाचित प्रतिनिधि</b><span><%= num(elected.total) %></span></div>
+        <div class="stack-bar" aria-hidden="true">
+          <i class="seg-rural" style="width: <%= seg(elected.rural, elected.total) %>%"></i>
+          <i class="seg-urban" style="width: <%= seg(elected.urban, elected.total) %>%"></i>
+        </div>
+        <p class="composition-legend">
+          <span><i class="dot rural" aria-hidden="true"></i>ग्रामीण <%= num(elected.rural) %></span>
+          <span><i class="dot urban" aria-hidden="true"></i>शहरी <%= num(elected.urban) %></span>
+        </p>
+      </div>
+      <div class="composition-block viz-row">
+        <div class="composition-head"><b>विधानसभा</b><span><%= num(ac.total) %></span></div>
+        <div class="stack-bar" aria-hidden="true">
+          <i class="seg-rural" style="width: <%= seg(ac.fullyRural, ac.total) %>%"></i>
+          <i class="seg-urban" style="width: <%= seg(ac.partlyUrban, ac.total) %>%"></i>
+          <i class="seg-mixed" style="width: <%= seg(ac.fullyUrban, ac.total) %>%"></i>
+        </div>
+        <p class="composition-legend">
+          <span><i class="dot rural" aria-hidden="true"></i>पूर्ण ग्रामीण <%= num(ac.fullyRural) %></span>
+          <span><i class="dot urban" aria-hidden="true"></i>आंशिक शहरी <%= num(ac.partlyUrban) %></span>
+          <span><i class="dot mixed" aria-hidden="true"></i>पूर्ण शहरी <%= num(ac.fullyUrban) %></span>
+        </p>
+      </div>
+    </div>
+    <div class="summary-facts viz-row" role="group" aria-label="क्षेत्र, ज़िले और विस्तारक">
+      <span>क्षेत्र <b><%= num(org.zones) %></b></span>
+      <span>ज़िले <b><%= num(org.zilas) %></b></span>
+      <span>विस्तारक <b><%= num(vistarak.target) %></b> (<%= num(vistarak.cluster) %> + <%= num(vistarak.pravasi) %>)</span>
+      <span class="fact-wide">राज्य: <%= vistarak.states %></span>
     </div>
 
     <h3 class="summary-title">निर्वाचित पद और मोबाइल उपलब्धता</h3>
-    <div class="summary-scroll">
-      <table class="summary-table">
-        <thead>
-          <tr>
-            <th scope="col">निकाय</th><th scope="col">पद</th><th scope="col">कुल पद</th>
-            <th scope="col">डेटा</th><th scope="col">मोबाइल</th><th scope="col">कवरेज</th>
-          </tr>
-        </thead>
-        <tbody>
-          <% rlbPosts.forEach((post) => { %>
-          <tr>
-            <th scope="row">ग्रामीण · <%= post.body %></th>
-            <td><%= post.label %></td><td><%= num(post.total) %></td>
-            <td><%= num(post.dataCount) %></td><td><%= num(post.mobile) %></td>
-            <td><%= post.mobilePct %>%</td>
-          </tr>
-          <% }) %>
-          <% ulbPosts.forEach((post) => { %>
-          <tr>
-            <th scope="row">शहरी · <%= post.body %></th>
-            <td><%= post.label %></td><td><%= num(post.total) %></td>
-            <td><%= num(post.dataCount) %></td><td><%= num(post.mobile) %></td>
-            <td><%= post.mobilePct %>%</td>
-          </tr>
-          <% }) %>
-        </tbody>
-      </table>
+    <div class="coverage-grid summary-visual">
+      <div class="coverage-group">
+        <h4>ग्रामीण <span><%= overview.rlbTotals?.mobilePct || 0 %>% मोबाइल</span></h4>
+        <% rlbPosts.forEach((post) => { %>
+        <div class="viz-row coverage-row">
+          <span class="viz-label"><%= post.label %></span>
+          <span class="viz-track" aria-hidden="true"><i class="viz-fill <%= quality(post.mobilePct) %>" style="width: <%= post.mobilePct %>%"></i></span>
+          <b class="viz-value"><%= post.mobilePct %>%</b>
+          <small class="viz-meta"><%= num(post.mobile) %> / <%= num(post.total) %></small>
+        </div>
+        <% }) %>
+      </div>
+      <div class="coverage-group">
+        <h4>शहरी <span><%= overview.ulbTotals?.mobilePct || 0 %>% मोबाइल</span></h4>
+        <% ulbPosts.forEach((post) => { %>
+        <div class="viz-row coverage-row">
+          <span class="viz-label"><%= post.label %></span>
+          <span class="viz-track" aria-hidden="true"><i class="viz-fill <%= quality(post.mobilePct) %>" style="width: <%= post.mobilePct %>%"></i></span>
+          <b class="viz-value"><%= post.mobilePct %>%</b>
+          <small class="viz-meta"><%= num(post.mobile) %> / <%= num(post.total) %></small>
+        </div>
+        <% }) %>
+      </div>
     </div>
+    <p class="viz-legend" aria-label="मोबाइल कवरेज श्रेणियाँ">
+      <span><i class="key hi" aria-hidden="true"></i>90%+</span>
+      <span><i class="key mid" aria-hidden="true"></i>60–89%</span>
+      <span><i class="key lo" aria-hidden="true"></i>60% से कम</span>
+    </p>
+    <details class="summary-details">
+      <summary>पूरी तालिका · निर्वाचित पद और मोबाइल उपलब्धता</summary>
+      <div class="summary-scroll">
+        <table class="summary-table">
+          <thead>
+            <tr>
+              <th scope="col">निकाय</th><th scope="col">पद</th><th scope="col">कुल पद</th>
+              <th scope="col">डेटा</th><th scope="col">मोबाइल</th><th scope="col">कवरेज</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% rlbPosts.forEach((post) => { %>
+            <tr>
+              <th scope="row">ग्रामीण · <%= post.body %></th>
+              <td><%= post.label %></td><td><%= num(post.total) %></td>
+              <td><%= num(post.dataCount) %></td><td><%= num(post.mobile) %></td>
+              <td><%= post.mobilePct %>%</td>
+            </tr>
+            <% }) %>
+            <% ulbPosts.forEach((post) => { %>
+            <tr>
+              <th scope="row">शहरी · <%= post.body %></th>
+              <td><%= post.label %></td><td><%= num(post.total) %></td>
+              <td><%= num(post.dataCount) %></td><td><%= num(post.mobile) %></td>
+              <td><%= post.mobilePct %>%</td>
+            </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </details>
 
     <h3 class="summary-title">डेटा मिलान</h3>
     <div class="summary-kpis" role="group" aria-label="डेटा मिलान की मुख्य संख्याएँ">
@@ -78,81 +158,144 @@
       <div class="summary-kpi"><b><%= num(totals.saralUsers || 0) %></b><span>SARAL यूज़र</span></div>
       <div class="summary-kpi"><b><%= num(totals.karyakarta || 0) %></b><span>कार्यकर्ता</span></div>
     </div>
-
-    <div class="summary-scroll">
-      <table class="summary-table">
-        <thead>
-          <tr>
-            <th scope="col">निकाय</th>
-            <th scope="col">रिकॉर्ड</th>
-            <th scope="col">यूनिक मोबाइल</th>
-            <th scope="col">प्राइमरी</th>
-            <th scope="col">नाम मिलान</th>
-            <th scope="col">बूथ भरा</th>
-            <th scope="col">SARAL</th>
-            <th scope="col">SARAL मिलान</th>
-            <th scope="col">कार्यकर्ता</th>
-            <th scope="col">कार्यकर्ता मिलान</th>
-            <th scope="col">कार्यकर्ता बूथ</th>
-          </tr>
-        </thead>
-        <tbody>
-          <% matching.forEach((entry) => { %>
-          <tr>
-            <th scope="row"><%= entry.label %></th>
-            <td><%= num(entry.rawRecords) %></td>
-            <td><%= num(entry.uniqueMobiles) %></td>
-            <td><%= num(entry.primaryMembers) %></td>
-            <td><%= num(entry.pmNameMatched) %></td>
-            <td><%= num(entry.pmBoothFilled) %></td>
-            <td><%= num(entry.saralUsers) %></td>
-            <td><%= num(entry.saralNameMatched) %></td>
-            <td><%= num(entry.karyakarta) %></td>
-            <td><%= num(entry.karyakartaNameMatched) %></td>
-            <td><%= num(entry.karyakartaBoothFilled) %></td>
-          </tr>
+    <div class="match-viz summary-visual" role="group" aria-label="निकायवार डेटा मिलान दर">
+      <% matchGroups.forEach((group) => { %>
+      <div class="match-group viz-row">
+        <div class="match-label"><b><%= group.label %></b><small><%= group.sub %></small></div>
+        <div class="match-bars">
+          <% matching.forEach((entry) => {
+            const matchValue = group.part(entry);
+            const matchTotal = group.total(entry);
+            const matchPct = seg(matchValue, matchTotal);
+          %>
+          <div class="match-bar-row" data-body="<%= entry.short %>" title="<%= entry.label %> · <%= group.label %>: <%= num(matchValue) %> / <%= num(matchTotal) %> (<%= matchPct %>%)">
+            <span class="match-body"><%= entry.short.toUpperCase() %></span>
+            <span class="viz-track" aria-hidden="true"><i style="width: <%= matchPct %>%"></i></span>
+            <b><%= matchPct %>%</b>
+          </div>
           <% }) %>
-        </tbody>
-      </table>
+        </div>
+      </div>
+      <% }) %>
     </div>
+    <p class="viz-legend" aria-label="निकाय रंग कुंजी">
+      <span><i class="key body-gp" aria-hidden="true"></i>GP ग्राम पंचायत</span>
+      <span><i class="key body-kp" aria-hidden="true"></i>KP क्षेत्र पंचायत</span>
+      <span><i class="key body-zp" aria-hidden="true"></i>ZP ज़िला पंचायत</span>
+      <span><i class="key body-ulb" aria-hidden="true"></i>ULB शहरी निकाय</span>
+    </p>
+    <details class="summary-details">
+      <summary>पूरी तालिका · डेटा मिलान</summary>
+      <div class="summary-scroll">
+        <table class="summary-table">
+          <thead>
+            <tr>
+              <th scope="col">निकाय</th>
+              <th scope="col">रिकॉर्ड</th>
+              <th scope="col">यूनिक मोबाइल</th>
+              <th scope="col">प्राइमरी</th>
+              <th scope="col">नाम मिलान</th>
+              <th scope="col">बूथ भरा</th>
+              <th scope="col">SARAL</th>
+              <th scope="col">SARAL मिलान</th>
+              <th scope="col">कार्यकर्ता</th>
+              <th scope="col">कार्यकर्ता मिलान</th>
+              <th scope="col">कार्यकर्ता बूथ</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% matching.forEach((entry) => { %>
+            <tr>
+              <th scope="row"><%= entry.label %></th>
+              <td><%= num(entry.rawRecords) %></td>
+              <td><%= num(entry.uniqueMobiles) %></td>
+              <td><%= num(entry.primaryMembers) %></td>
+              <td><%= num(entry.pmNameMatched) %></td>
+              <td><%= num(entry.pmBoothFilled) %></td>
+              <td><%= num(entry.saralUsers) %></td>
+              <td><%= num(entry.saralNameMatched) %></td>
+              <td><%= num(entry.karyakarta) %></td>
+              <td><%= num(entry.karyakartaNameMatched) %></td>
+              <td><%= num(entry.karyakartaBoothFilled) %></td>
+            </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </details>
 
     <h3 class="summary-title">BJP टैगिंग और परिणाम</h3>
-    <div class="summary-scroll">
-      <table class="summary-table bjp-table">
-        <thead>
-          <tr>
-            <th scope="col">पद</th>
-            <th scope="col">कॉलिंग</th>
-            <th scope="col">फ़ोन</th>
-            <th scope="col">क्षेत्र</th>
-            <th scope="col">सविरोध</th>
-            <th scope="col">लॉटरी</th>
-            <th scope="col">निर्विरोध</th>
-            <th scope="col">रिक्त</th>
-            <th scope="col">अंकन नहीं</th>
-            <th scope="col">एक बूथ</th>
-            <th scope="col">कई बूथ</th>
-          </tr>
-        </thead>
-        <tbody>
-          <% bjp.forEach((entry) => { %>
-          <tr>
-            <th scope="row"><%= entry.tier %> · <%= entry.designation %></th>
-            <td><%= num(entry.taggedCalling) %></td>
-            <td><%= num(entry.taggedPhone) %></td>
-            <td><%= num(entry.taggedArea) %></td>
-            <td><%= num(entry.contested) %></td>
-            <td><%= num(entry.lottery) %></td>
-            <td><%= num(entry.uncontested) %></td>
-            <td><%= num(entry.vacant) %></td>
-            <td><%= num(entry.notMarked) %></td>
-            <td><%= num(entry.singleBooth) %></td>
-            <td><%= num(entry.multipleBooths) %></td>
-          </tr>
-          <% }) %>
-        </tbody>
-      </table>
+    <div class="summary-scroll summary-visual">
+      <div class="heatmap" role="group" aria-label="BJP टैगिंग और परिणाम — गहरापन पदों की तुलना में संख्या दर्शाता है">
+        <div class="heat-head viz-row">
+          <span class="heat-label">पद</span>
+          <div class="heat-cells">
+            <% bjpColumns.forEach((column) => { %><span><%= column.label %></span><% }) %>
+          </div>
+        </div>
+        <% bjp.forEach((entry) => { %>
+        <div class="heat-row viz-row">
+          <div class="heat-label"><%= entry.tier %> · <%= entry.designation %><small><%= num(entry.total) %> पद</small></div>
+          <div class="heat-cells">
+            <% bjpColumns.forEach((column) => {
+              const cellValue = entry[column.key];
+              const cellPct = seg(cellValue, entry.total);
+            %>
+            <span class="heat-cell <%= heatLevel(cellValue, entry.total) %>" title="<%= entry.tier %> · <%= entry.designation %> — <%= column.label %>: <%= num(cellValue) %> (<%= cellPct %>%)">
+              <b><%= num(cellValue) %></b>
+            </span>
+            <% }) %>
+          </div>
+        </div>
+        <% }) %>
+      </div>
     </div>
+    <p class="viz-legend" aria-label="हीटमैप तीव्रता कुंजी">
+      <span>गहरा = पदों की अधिक हिस्सेदारी</span>
+      <span><i class="key heat-1" aria-hidden="true"></i>&lt;10%</span>
+      <span><i class="key heat-2" aria-hidden="true"></i>10–24%</span>
+      <span><i class="key heat-3" aria-hidden="true"></i>25–49%</span>
+      <span><i class="key heat-4" aria-hidden="true"></i>50%+</span>
+    </p>
+    <details class="summary-details">
+      <summary>पूरी तालिका · BJP टैगिंग और परिणाम</summary>
+      <div class="summary-scroll">
+        <table class="summary-table bjp-table">
+          <thead>
+            <tr>
+              <th scope="col">पद</th>
+              <th scope="col">कॉलिंग</th>
+              <th scope="col">फ़ोन</th>
+              <th scope="col">क्षेत्र</th>
+              <th scope="col">सविरोध</th>
+              <th scope="col">लॉटरी</th>
+              <th scope="col">निर्विरोध</th>
+              <th scope="col">रिक्त</th>
+              <th scope="col">अंकन नहीं</th>
+              <th scope="col">एक बूथ</th>
+              <th scope="col">कई बूथ</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% bjp.forEach((entry) => { %>
+            <tr>
+              <th scope="row"><%= entry.tier %> · <%= entry.designation %></th>
+              <td><%= num(entry.taggedCalling) %></td>
+              <td><%= num(entry.taggedPhone) %></td>
+              <td><%= num(entry.taggedArea) %></td>
+              <td><%= num(entry.contested) %></td>
+              <td><%= num(entry.lottery) %></td>
+              <td><%= num(entry.uncontested) %></td>
+              <td><%= num(entry.vacant) %></td>
+              <td><%= num(entry.notMarked) %></td>
+              <td><%= num(entry.singleBooth) %></td>
+              <td><%= num(entry.multipleBooths) %></td>
+            </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </details>
 
     <h3 class="summary-title">GP फ़ीडबैक कॉलिंग</h3>
     <div class="summary-kpis" role="group" aria-label="GP फ़ीडबैक कॉलिंग की मुख्य संख्याएँ">
@@ -161,31 +304,49 @@
       <div class="summary-kpi"><b><%= num(gpCallingDone) %></b><span>ग्राम प्रधान: Done</span></div>
       <div class="summary-kpi"><b><%= num(feedback.reduce((sum, entry) => sum + entry.dataPanchayats, 0)) %></b><span>डेटा में GP</span></div>
     </div>
-
-    <div class="summary-scroll">
-      <table class="summary-table">
-        <thead>
-          <tr>
-            <th scope="col">ज़िला</th><th scope="col">ब्लॉक</th><th scope="col">GP</th>
-            <th scope="col">डेटा GP</th><th scope="col">कवरेज</th>
-            <th scope="col">ब्लॉक प्रमुख</th><th scope="col">ग्राम प्रधान</th>
-          </tr>
-        </thead>
-        <tbody>
-          <% feedback.forEach((entry) => { %>
-          <tr>
-            <th scope="row"><%= entry.district %></th>
-            <td><%= num(entry.blocks) %></td><td><%= num(entry.panchayats) %></td>
-            <td><%= num(entry.dataPanchayats) %></td><td><%= entry.coverage.toFixed(1) %>%</td>
-            <td><%= entry.blockCalling || '—' %></td><td><%= entry.gpCalling || '—' %></td>
-          </tr>
-          <% }) %>
-        </tbody>
-      </table>
+    <div class="feedback-grid summary-visual" role="list" aria-label="ज़िलेवार GP डेटा कवरेज">
+      <% feedback.forEach((entry) => { %>
+      <div class="feedback-tile viz-row <%= quality(entry.coverage) %>" role="listitem" title="<%= entry.district %> · <%= num(entry.dataPanchayats) %>/<%= num(entry.panchayats) %> GP (<%= entry.coverage.toFixed(1) %>%) · ब्लॉक प्रमुख: <%= entry.blockCalling || '—' %> · ग्राम प्रधान: <%= entry.gpCalling || '—' %>">
+        <span class="fb-name"><%= entry.district %></span>
+        <b><%= entry.coverage.toFixed(0) %>%</b>
+        <span class="fb-bar" aria-hidden="true"><i style="width: <%= entry.coverage.toFixed(1) %>%"></i></span>
+        <span class="fb-status"><%= entry.gpCalling ? 'GP ✓' : '' %><%= entry.blockCalling ? ' · B ✓' : '' %></span>
+      </div>
+      <% }) %>
     </div>
+    <p class="viz-legend" aria-label="GP कवरेज श्रेणियाँ">
+      <span><i class="key hi" aria-hidden="true"></i>90%+</span>
+      <span><i class="key mid" aria-hidden="true"></i>60–89%</span>
+      <span><i class="key lo" aria-hidden="true"></i>60% से कम</span>
+      <span>GP ✓ = ग्राम प्रधान कॉलिंग · B ✓ = ब्लॉक प्रमुख कॉलिंग</span>
+    </p>
+    <details class="summary-details">
+      <summary>पूरी तालिका · GP फ़ीडबैक कॉलिंग</summary>
+      <div class="summary-scroll">
+        <table class="summary-table">
+          <thead>
+            <tr>
+              <th scope="col">ज़िला</th><th scope="col">ब्लॉक</th><th scope="col">GP</th>
+              <th scope="col">डेटा GP</th><th scope="col">कवरेज</th>
+              <th scope="col">ब्लॉक प्रमुख</th><th scope="col">ग्राम प्रधान</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% feedback.forEach((entry) => { %>
+            <tr>
+              <th scope="row"><%= entry.district %></th>
+              <td><%= num(entry.blocks) %></td><td><%= num(entry.panchayats) %></td>
+              <td><%= num(entry.dataPanchayats) %></td><td><%= entry.coverage.toFixed(1) %>%</td>
+              <td><%= entry.blockCalling || '—' %></td><td><%= entry.gpCalling || '—' %></td>
+            </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </details>
 
     <h3 class="summary-title">ज़िलेवार वार्ड</h3>
-    <div class="ward-bars" id="ward-bars" role="list" aria-label="ज़िलेवार वार्ड संख्या">
+    <div class="ward-bars summary-visual" id="ward-bars" role="list" aria-label="ज़िलेवार वार्ड संख्या">
       <% vm.districtWards.forEach((entry) => { %>
       <div class="ward-row" role="listitem">
         <span class="ward-name"><%= entry.district %></span>
