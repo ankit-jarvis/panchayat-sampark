@@ -148,7 +148,23 @@ def build_summary(rows, totals):
         + pravasi["appointed"]
         + vidhan_sabha["appointed"]
     )
-    total = entry(509, total_posts, totals["appointed"], saral_count(appointed))
+    # The Summary sheet's "Total Persons Appointed" counts only the four
+    # appointment levels above (6 + 0 + 0 + 1219 = 1225). Counting every
+    # Appointed row also picks up the Pradesh and Pravasi names that sit
+    # outside those targets, so keep the headline total level-wise.
+    persons = (
+        zone["personsAppointed"]
+        + cluster["personsAppointed"]
+        + pravasi["personsAppointed"]
+        + vidhan_sabha["personsAppointed"]
+    )
+    saral = (
+        zone["enteredSaral"]
+        + cluster["enteredSaral"]
+        + pravasi["enteredSaral"]
+        + vidhan_sabha["enteredSaral"]
+    )
+    total = entry(509, total_posts, persons, saral)
 
     return {
         "zone": zone,
