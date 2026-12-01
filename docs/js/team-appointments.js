@@ -1,6 +1,7 @@
 // Team Appointment showcase. The rows come from Data/Tracker.xlsx sheet 3,
 // materialised as public/team-appointments.json by scripts/build-team-data.py.
-// The shape mirrors the reference org tree: Pradesh → क्षेत्रीय प्रवासी → Zone → Zila → Vidhan Sabha.
+// The shape mirrors the reference org tree: Pradesh → Zone (clubbed with its
+// क्षेत्रीय प्रवासी) → Zila → Vidhan Sabha.
 (() => {
   const tree = document.getElementById('team-tree');
   if (!tree) return;
@@ -22,27 +23,26 @@
       return parent.k.get(key);
     };
 
-    // Every zone sits inside the क्षेत्रीय प्रवासी branch; only the Pradesh-level
-    // post stays on the root card above it.
-    const pravasi = node(root, PRAVASI_TITLE, 'प्रवासी');
+    // Each क्षेत्रीय प्रवासी is clubbed with their zone, so the zone card is the
+    // single home for the regional team and that zone's zila/AC branches.
+    const zoneNode = (row) =>
+      node(root, row.zone || PRAVASI_TITLE, row.zone ? 'ज़ोन' : 'प्रवासी');
+
     for (const row of rows) {
       let target = root;
-      if (row.level === 'Zone') {
-        target = node(pravasi, row.zone, 'ज़ोन');
-      } else if (row.level === 'Pravasi') {
-        target = pravasi;
+      if (row.level === 'Zone' || row.level === 'Pravasi') {
+        target = zoneNode(row);
       } else if (row.level === 'Vidhan Sabha') {
-        target = node(node(node(pravasi, row.zone, 'ज़ोन'), row.zila, 'ज़िला'), row.ac, 'विधानसभा');
+        target = node(node(zoneNode(row), row.zila, 'ज़िला'), row.ac, 'विधानसभा');
       } else if (row.level === 'Zila') {
-        target = node(node(pravasi, row.zone, 'ज़ोन'), row.zila, 'ज़िला');
+        target = node(zoneNode(row), row.zila, 'ज़िला');
       }
       target.p.push(row);
     }
 
-    // Keep the tracker's zone order, with the प्रवासी team pinned on top.
-    const order = zoneOrder.length ? zoneOrder : [...pravasi.k.keys()];
+    // Keep the tracker's zone order.
+    const order = zoneOrder.length ? zoneOrder : [...root.k.keys()];
     const rank = (key) => {
-      if (key === PRAVASI_TITLE) return -1;
       const at = order.indexOf(key);
       return at < 0 ? order.length : at;
     };
@@ -119,15 +119,17 @@
       ? `<span class="team-toggle" aria-hidden="true">${kids.length} ${LABELS[node.l] || ''}</span>`
       : '';
     const search = [node.t, ...node.p.map((person) => person.name)].join(' ').toLowerCase();
-    // Show Pradesh → क्षेत्रीय प्रवासी → six zones on load; deeper levels open on demand.
-    const open = depth === 0 || node.l === 'प्रवासी' ? ' open' : '';
+    // Show Pradesh → the six zone cards (each with its क्षेत्रीय प्रवासी) on load;
+    // deeper levels open on demand.
+    const open = depth === 0 ? ' open' : '';
     const buttonAttrs = kids.length ? ' role="button" tabindex="0"' : '';
     const childList = kids.length
       ? `<ul class="team-children${kids.length === 1 ? ' team-children-single' : ''}">${kids
           .map((child) => nodeHtml(child, depth + 1, stats)).join('')}</ul>`
       : '';
 
-    const cardClass = `team-node-card team-l${depth}${node.l === 'प्रवासी' ? ' team-pravasi' : ''}`;
+    const carriesPravasi = node.p.some((person) => person.level === 'Pravasi');
+    const cardClass = `team-node-card team-l${depth}${carriesPravasi ? ' team-pravasi' : ''}`;
     return `<li class="team-node${open}" data-s="${esc(search)}">
       <div class="${cardClass}"${buttonAttrs}>
         <div class="team-node-label">${esc(node.l)}</div>

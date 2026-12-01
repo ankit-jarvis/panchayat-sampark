@@ -415,26 +415,26 @@ try {
   const rootCardWidth = Number(cssText.match(/\.team-l0\s*\{\s*width:\s*(\d+)px/)?.[1] ?? 0);
   const deepCardWidth = Number(cssText.match(/\.team-l3\s*\{[^}]*width:\s*(\d+)px/)?.[1] ?? 0);
   check('team tree starts at Pradesh with compact cards',
-    teamScript.includes("const open = depth === 0 || node.l === 'प्रवासी' ? ' open' : '';") &&
+    teamScript.includes("const open = depth === 0 ? ' open' : '';") &&
     cardWidth > 0 && cardWidth <= 400 &&
     rootCardWidth > 0 && rootCardWidth <= 400 &&
     deepCardWidth > 0 && deepCardWidth <= 400);
-  check('Pravasi card sits under Pradesh with zones nested below it',
+  check('each zone card clubs its क्षेत्रीय प्रवासी',
     teamData.rows.filter((row) => row.level === 'Pradesh').length === 1 &&
     teamData.rows.some((row) => row.level === 'Pradesh' && /state gen sec/i.test(row.designation)) &&
     teamData.rows.filter((row) => row.level === 'Pravasi').length > 0 &&
-    // The tracker now assigns each regional Pravasi to their zone (so the zone
-    // choropleth counts them), while the tree still lists them on the Pravasi card.
-    teamData.rows.filter((row) => row.level === 'Pravasi').some((row) => row.zone) &&
+    // Every Pravasi is tagged with a tracker zone, so the tree hangs them on
+    // that zone's card instead of a separate branch.
     teamData.rows.filter((row) => row.level === 'Pravasi').every((row) =>
-      (!row.zone || teamData.zoneOrder.includes(row.zone)) &&
+      teamData.zoneOrder.includes(row.zone) &&
       row.designation === 'क्षेत्रीय प्रवासी' && /appoint/i.test(row.status)) &&
     teamScript.includes("const PRAVASI_TITLE = 'क्षेत्रीय प्रवासी';") &&
-    teamScript.includes("const pravasi = node(root, PRAVASI_TITLE, 'प्रवासी');") &&
-    teamScript.includes("node(pravasi, row.zone, 'ज़ोन')") &&
-    teamScript.includes("node(node(node(pravasi, row.zone, 'ज़ोन'), row.zila, 'ज़िला'), row.ac, 'विधानसभा')") &&
-    teamScript.includes("प्रवासी: 'ज़ोन'") &&
-    teamScript.includes("node.l === 'प्रवासी' ? ' team-pravasi' : ''") &&
+    teamScript.includes("node(root, row.zone || PRAVASI_TITLE, row.zone ? 'ज़ोन' : 'प्रवासी');") &&
+    teamScript.includes("if (row.level === 'Zone' || row.level === 'Pravasi')") &&
+    teamScript.includes("node(node(zoneNode(row), row.zila, 'ज़िला'), row.ac, 'विधानसभा')") &&
+    teamScript.includes("node(zoneNode(row), row.zila, 'ज़िला')") &&
+    !teamScript.includes("const pravasi = node(root") &&
+    teamScript.includes("person.level === 'Pravasi'") &&
     /\.team-pravasi\s*\{[^}]*border-top-color:\s*var\(--green\)/.test(cssText));
   check('each team member shows verification and duty information',
     ['team-person-meta', 'सत्यापित', 'असत्यापित', 'सत्यापन: —', 'दायित्व: हाँ', 'दायित्व: नहीं', 'दायित्व: जानकारी नहीं दी', 'दायित्व: —'].every((token) => teamScript.includes(token)) &&
@@ -517,8 +517,8 @@ try {
     zoneData.features.length === 6 && zoneData.total === teamData.totals.appointed &&
     ['पश्चिम', 'ब्रज', 'अवध', 'कानपुर', 'गोरखपुर', 'काशी'].every((name) =>
       zoneData.features.some((f) => f.properties.name === name)));
-  // Appointments without a zone (the Pradesh post plus any Pravasi rows that
-  // are not zone-tagged) are not drawn on the six-zone map.
+  // Appointments without a zone (the Pradesh post) are not drawn on the
+  // six-zone map; every Pravasi now belongs to a zone.
   const unzonedAppointments = teamData.rows.filter(
     (row) => /appoint/i.test(row.status || '') && !row.zone,
   ).length;
