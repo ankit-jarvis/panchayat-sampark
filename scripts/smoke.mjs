@@ -423,8 +423,12 @@ try {
     teamData.rows.filter((row) => row.level === 'Pradesh').length === 1 &&
     teamData.rows.some((row) => row.level === 'Pradesh' && /state gen sec/i.test(row.designation)) &&
     teamData.rows.filter((row) => row.level === 'Pravasi').length > 0 &&
+    // The tracker now assigns each regional Pravasi to their zone (so the zone
+    // choropleth counts them), while the tree still lists them on the Pravasi card.
+    teamData.rows.filter((row) => row.level === 'Pravasi').some((row) => row.zone) &&
     teamData.rows.filter((row) => row.level === 'Pravasi').every((row) =>
-      !row.zone && row.designation === 'क्षेत्रीय प्रवासी' && /appoint/i.test(row.status)) &&
+      (!row.zone || teamData.zoneOrder.includes(row.zone)) &&
+      row.designation === 'क्षेत्रीय प्रवासी' && /appoint/i.test(row.status)) &&
     teamScript.includes("const PRAVASI_TITLE = 'क्षेत्रीय प्रवासी';") &&
     teamScript.includes("const pravasi = node(root, PRAVASI_TITLE, 'प्रवासी');") &&
     teamScript.includes("node(pravasi, row.zone, 'ज़ोन')") &&
