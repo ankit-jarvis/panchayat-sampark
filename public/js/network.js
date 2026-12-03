@@ -1,12 +1,9 @@
 const ORANGE_SHADES = ['#5c2f15', '#8a3d10', '#c24d0a', '#ff6200', '#ff8b3d', '#ffb067', '#ffd0a8'];
-const INFLUENCE_COLORS = {
-  '<100': '#ffb067',
-  '100-300': '#ff6200',
-  '300+': '#8a3d10',
-};
+const MEMBER_FILL = '#ff8b3d';
+const PRADHAN_FILL = '#ffd21f';
 
 const boot = JSON.parse(document.getElementById('boot').textContent);
-const moduleVersion = `${encodeURIComponent(boot.v)}&ui=22`;
+const moduleVersion = `${encodeURIComponent(boot.v)}&ui=23`;
 let districtFeatures = null;
 
 const districtKey = (name) => {
@@ -48,7 +45,8 @@ export function createVillageNetwork({ onVillageClick }) {
   const influenceTitle = document.getElementById('influence-title');
   const influenceSubtitle = document.getElementById('influence-subtitle');
   const influenceClose = document.getElementById('influence-close');
-  const influenceSvg = d3.select('#influence-svg');
+  const influenceList = document.getElementById('influence-list');
+  const influenceLegend = document.getElementById('influence-legend');
 
   const cache = new Map();
   const boundaryCache = new Map();
@@ -58,7 +56,6 @@ export function createVillageNetwork({ onVillageClick }) {
   let controller = null;
   let simulation = null;
   let cellSimulation = null;
-  let detailSimulation = null;
   let reheatLayout = () => {};
   let reheatCount = 0;
   let selectedMemberId = null;
@@ -108,10 +105,8 @@ export function createVillageNetwork({ onVillageClick }) {
 
   function closeInfluence({ restoreFocus = false } = {}) {
     selectedMemberId = null;
-    if (detailSimulation) detailSimulation.stop();
-    detailSimulation = null;
-    influenceSvg.selectAll('*').remove();
-    influenceSvg.attr('aria-label', 'प्रभाव का ग्रे बबल चार्ट');
+    influenceList?.replaceChildren();
+    if (influenceLegend) influenceLegend.textContent = 'ग्राम पंचायत की निर्वाचित टीम';
     influencePanel.classList.remove('open');
     svg
       .selectAll('.network-team circle')
@@ -172,104 +167,56 @@ export function createVillageNetwork({ onVillageClick }) {
     setBlockOptions(largest);
   }
 
-  function renderInfluenceDetail(member) {
-    if (!influencePanel || !influenceSvg.node()) return;
-    if (detailSimulation) detailSimulation.stop();
-    influenceSvg.selectAll('*').remove();
+  function rosterRow(member, selectedId) {
+    const row = document.createElement('div');
+    row.className = 'influence-row';
+    if (member.isPradhan) row.classList.add('pradhan');
+    if (member.id === selectedId) row.classList.add('selected');
+    const badge = document.createElement('span');
+    badge.className = 'influence-badge';
+    badge.textContent = member.isPradhan ? 'प्र' : member.ward || '—';
+    const body = document.createElement('div');
+    body.className = 'influence-row-body';
+    const name = document.createElement('strong');
+    name.textContent = member.name || '—';
+    const meta = document.createElement('span');
+    meta.className = 'influence-row-meta';
+    const parts = [member.isPradhan ? 'ग्राम प्रधान' : `वार्ड ${member.ward || '—'}`];
+    if (member.age) parts.push(`${member.age} वर्ष`);
+    if (member.gender) parts.push(member.gender);
+    if (member.reservation) parts.push(member.reservation);
+    if (member.result) parts.push(member.result);
+    meta.textContent = parts.filter(Boolean).join(' · ');
+    if (member.father) row.title = `पिता/पति: ${member.father}`;
+    body.append(name, meta);
+    row.append(badge, body);
+    return row;
+  }
 
-    const width = Math.max(220, influencePanel.clientWidth - 20);
-    const height = 170;
-    influenceSvg.attr('viewBox', `0 0 ${width} ${height}`);
-
-    const total = Math.max(1, Number(member.influence || 0));
-    // 6 grey bubbles showing level-of-influence breakdown (deterministic)
-    const levels = 6;
-    let remaining = total;
-    const parts = [];
-    for (let i = 0; i < levels; i++) {
-      const s = hashString(`${member.id}:lvl:${i}`);
-      const base = i === levels - 1 ? remaining : Math.max(1, Math.round((total / levels) * (0.55 + (s % 90) / 100)));
-      const value = Math.min(remaining, base);
-      parts.push({ id: `${member.id}-l${i}`, value, level: i + 1 });
-      remaining -= value;
+  function renderTeamDetail(cell, selected) {
+    if (!influencePanel || !influenceList) return;
+    const pradhan = cell.pradhan;
+    const roster = cell.members;
+    influenceTitle.textContent = `${cell.label} · निर्वाचित टीम`;
+    influenceSubtitle.textContent = pradhan
+      ? `ग्राम प्रधान: ${pradhan.name} · ${Math.max(0, roster.length - 1).toLocaleString('en-IN')} वार्ड सदस्य`
+      : 'इस ग्राम पंचायत का चुनाव डेटा उपलब्ध नहीं है।';
+    influenceList.replaceChildren();
+    if (!roster.length) {
+      const empty = document.createElement('p');
+      empty.className = 'influence-empty';
+      empty.textContent = 'विजेता प्रधान और वार्ड सदस्य इस ब्लॉक के चुनाव वर्कबुक में नहीं मिले।';
+      influenceList.append(empty);
+    } else {
+      for (const member of roster) influenceList.append(rosterRow(member, selected?.id));
     }
-    if (remaining > 0) parts[parts.length - 1].value += remaining;
-
-    const r = d3.scaleSqrt().domain([0, d3.max(parts, (p) => p.value) || 1]).range([10, 34]);
-    const nodes = parts.map((p) => {
-      const angle = (hashString(`${p.id}:start`) / 4294967295) * Math.PI * 2;
-      const reach = 6 + (hashString(`${p.id}:reach`) / 4294967295) * 18;
-      return {
-        ...p,
-        r: r(p.value),
-        x: width / 2 + Math.cos(angle) * reach,
-        y: height / 2 + Math.sin(angle) * reach,
-      };
-    });
-    const color = d3.scaleLinear().domain([0, levels - 1]).range(['#d9d9d9', '#6b6b6b']);
-
-    influenceTitle.textContent = `${member.villageName} · ${member.name}`;
-    influenceSubtitle.textContent =
-      `${member.role || 'टीम सदस्य'} · प्रभाव ${total.toLocaleString('en-IN')} (${member.bucket}) · स्तर-विवरण`;
-    influenceSvg.attr(
-      'aria-label',
-      `प्रभाव ${total.toLocaleString('en-IN')} का स्तर-विवरण। ` +
-        parts.map((part) => `स्तर ${part.level}: ${part.value.toLocaleString('en-IN')}`).join('; '),
-    );
+    if (influenceLegend) {
+      influenceLegend.textContent = cell.match
+        ? `वर्कबुक नाम: ${cell.match.workbookName} · मिलान ${Math.round(cell.match.score * 100)}%`
+        : 'ग्राम पंचायत की निर्वाचित टीम';
+    }
     influencePanel.classList.add('open');
     influencePanel.focus({ preventScroll: true });
-
-    const g = influenceSvg.append('g');
-    const circles = g
-      .selectAll('circle')
-      .data(nodes)
-      .join('circle')
-      .attr('r', (d) => d.r)
-      .attr('fill', (d) => color(d.level - 1))
-      .attr('fill-opacity', 0.95)
-      .attr('stroke', '#2a2a2a')
-      .attr('stroke-width', 1.2);
-
-    const labels = g
-      .selectAll('text')
-      .data(nodes)
-      .join('text')
-      .attr('text-anchor', 'middle')
-      .attr('dy', '0.35em')
-      .attr('fill', '#111')
-      .attr('font-size', 10)
-      .attr('font-weight', 700)
-      .text((d) => d.value.toLocaleString('en-IN'));
-
-    const clampNodes = () => {
-      for (const d of nodes) {
-        d.x = Math.max(d.r, Math.min(width - d.r, d.x));
-        d.y = Math.max(d.r, Math.min(height - d.r, d.y));
-      }
-    };
-    const paintNodes = () => {
-      circles.attr('cx', (d) => d.x).attr('cy', (d) => d.y);
-      labels.attr('x', (d) => d.x).attr('y', (d) => d.y);
-    };
-
-    detailSimulation = d3
-      .forceSimulation(nodes)
-      .force('charge', d3.forceManyBody().strength(-18).distanceMax(120))
-      .force('center', d3.forceCenter(width / 2, height / 2))
-      .force('collision', d3.forceCollide().radius((d) => d.r + 3))
-      .force('x', d3.forceX(width / 2).strength(0.08))
-      .force('y', d3.forceY(height / 2).strength(0.08))
-      .alphaDecay(0.02)
-      .on('tick', () => {
-        clampNodes();
-        paintNodes();
-      });
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      detailSimulation.stop();
-      for (let i = 0; i < 120; i++) detailSimulation.tick();
-      clampNodes();
-      paintNodes();
-    }
   }
 
   function draw(data, villageBoundaries) {
@@ -341,43 +288,33 @@ export function createVillageNetwork({ onVillageClick }) {
       .append('title')
       .text((feature) => feature.properties.village || feature.properties.vlcode);
 
-    // Team members are the small circles. Gram panchayats are the larger
-    // map-anchored cells they sit in — the same cell/dot split as a
-    // community network, read for this block's villages.
-    const rScale = d3.scaleSqrt().domain([0, 750]).range([3.2, 8.2]);
+    // Each GP's elected roster is one set of small circles inside the larger
+    // map-anchored panchayat cell. Villages without a roster stay as empty
+    // cells instead of being given invented members.
     const members = [];
     const villageById = new Map();
     for (const village of villages) {
       const point = projection(village.location);
       if (!point) continue;
-      const team = Array.isArray(village.team) && village.team.length ? village.team : [];
-      const roster = team.length
-        ? team
-        : [{
-            id: `${village.id}-m1`,
-            name: 'सदस्य 1',
-            role: 'टीम सदस्य',
-            isPradhan: false,
-            bucket: '<100',
-            influence: 50,
-          }];
-      const nodes = roster.map((member) => {
-        const bucket = member.bucket && INFLUENCE_COLORS[member.bucket] ? member.bucket : '<100';
-        return {
-          ...member,
-          bucket,
-          influence: Number(member.influence || 0),
-          villageId: village.id,
-          villageName: village.name,
-          villageAc: village.ac,
-          gpCode: village.gpCode,
-          gpName: village.gpName || village.name,
-          px: point[0],
-          py: point[1],
-          r: rScale(Number(member.influence || 0)),
-        };
+      const team = Array.isArray(village.team) ? village.team : [];
+      const nodes = team.map((member) => ({
+        ...member,
+        villageId: village.id,
+        villageName: village.name,
+        villageAc: village.ac,
+        gpCode: village.gpCode,
+        gpName: village.gpName || village.name,
+        px: point[0],
+        py: point[1],
+        r: member.isPradhan ? 7.5 : 4.8,
+      }));
+      villageById.set(village.id, {
+        ...village,
+        px: point[0],
+        py: point[1],
+        members: nodes,
+        teamMatch: village.teamMatch ?? null,
       });
-      villageById.set(village.id, { ...village, px: point[0], py: point[1], members: nodes });
       members.push(...nodes);
     }
 
@@ -390,11 +327,13 @@ export function createVillageNetwork({ onVillageClick }) {
           label: village.gpName || village.name,
           villages: [],
           members: [],
+          match: null,
         });
       }
       const group = groups.get(id);
       group.villages.push(village);
       group.members.push(...village.members);
+      if (village.teamMatch) group.match = village.teamMatch;
     }
 
     const cells = [];
@@ -404,7 +343,8 @@ export function createVillageNetwork({ onVillageClick }) {
       let sw = 0;
       const acWeight = new Map();
       for (const village of group.villages) {
-        const weight = Math.max(1, village.members.reduce((sum, member) => sum + member.influence, 0));
+        // Anchor a panchayat near the village that carries its roster.
+        const weight = Math.max(1, village.members.length);
         sx += village.px * weight;
         sy += village.py * weight;
         sw += weight;
@@ -421,7 +361,9 @@ export function createVillageNetwork({ onVillageClick }) {
         r: Math.sqrt(area * 1.45) + 8,
         villageCount: group.villages.length,
         memberCount: group.members.length,
-        influence: group.members.reduce((sum, member) => sum + member.influence, 0),
+        influence: group.villages.reduce((sum, village) => sum + (village.booths || 0), 0),
+        pradhan: group.members.find((member) => member.isPradhan) ?? null,
+        match: group.match,
         members: group.members,
       });
     }
@@ -593,8 +535,8 @@ export function createVillageNetwork({ onVillageClick }) {
       .text(
         (cell) =>
           `${cell.label}: ${cell.villageCount.toLocaleString('en-IN')} गाँव, ` +
-          `${cell.memberCount.toLocaleString('en-IN')} सदस्य, ` +
-          `प्रभाव ${cell.influence.toLocaleString('en-IN')}` +
+          `${cell.memberCount.toLocaleString('en-IN')} निर्वाचित सदस्य, ` +
+          `${cell.influence.toLocaleString('en-IN')} बूथ` +
           (cell.ac == null ? '' : `, विधानसभा ${cell.ac}`),
       );
     // append('title') changes the selection to the titles. Re-select circles.
@@ -604,7 +546,7 @@ export function createVillageNetwork({ onVillageClick }) {
         showTip(
           event,
           `${cell.label} · ${cell.villageCount.toLocaleString('en-IN')} गाँव · ` +
-            `${cell.memberCount.toLocaleString('en-IN')} सदस्य · प्रभाव ${cell.influence.toLocaleString('en-IN')}`,
+            `${cell.memberCount.toLocaleString('en-IN')} निर्वाचित सदस्य · ${cell.influence.toLocaleString('en-IN')} बूथ`,
         );
       })
       .on('pointerleave', clearTip);
@@ -650,10 +592,11 @@ export function createVillageNetwork({ onVillageClick }) {
       .attr('y', (cell) => cell.y - cell.r - 6)
       .text((cell) => cell.text);
 
-    const memberTip = (member) => {
-      const inf = Number(member.influence || 0).toLocaleString('en-IN');
-      return `${member.gpName} · ${member.villageName} · ${member.name} · प्रभाव ${inf} (${member.bucket})`;
-    };
+    const memberPost = (member) =>
+      member.isPradhan ? 'ग्राम प्रधान' : `वार्ड ${member.ward || '—'}`;
+    const memberTip = (member) =>
+      `${member.gpName} · ${member.villageName} · ${member.name} · ${memberPost(member)}` +
+      (member.result ? ` (${member.result})` : '');
 
     const teamLayer = stage.append('g').attr('class', 'network-team');
     const circles = teamLayer
@@ -664,7 +607,7 @@ export function createVillageNetwork({ onVillageClick }) {
       .attr('cx', (member) => member.x)
       .attr('cy', (member) => member.y)
       .attr('r', (member) => member.r)
-      .attr('fill', (member) => INFLUENCE_COLORS[member.bucket] || ORANGE_SHADES[3])
+      .attr('fill', (member) => (member.isPradhan ? PRADHAN_FILL : MEMBER_FILL))
       .attr('fill-opacity', 0.95)
       .attr('role', 'button')
       .attr('tabindex', 0)
@@ -673,8 +616,8 @@ export function createVillageNetwork({ onVillageClick }) {
       .attr(
         'aria-label',
         (member) =>
-          `${member.gpName}, ${member.villageName}, ${member.name}, ${member.role || 'टीम सदस्य'}, ` +
-          `प्रभाव ${Number(member.influence || 0).toLocaleString('en-IN')} (${member.bucket})`,
+          `${member.gpName}, ${member.villageName}, ${member.name}, ${memberPost(member)}` +
+          (member.result ? `, ${member.result}` : ''),
       );
 
     function applySelection() {
@@ -700,7 +643,8 @@ export function createVillageNetwork({ onVillageClick }) {
       selectedMemberId = member.id;
       lastTrigger = circles.filter((item) => item.id === member.id).node() ?? null;
       applySelection();
-      renderInfluenceDetail(member);
+      const cell = cellById.get(member.cellId);
+      if (cell) renderTeamDetail(cell, member);
     };
 
     circles
@@ -867,18 +811,16 @@ export function createVillageNetwork({ onVillageClick }) {
     applySelection();
     svg.call(zoom.transform, d3.zoomIdentity);
 
-    const bucketCounts = members.reduce((acc, member) => {
-      acc[member.bucket] = (acc[member.bucket] || 0) + 1;
-      return acc;
-    }, {});
+    const pradhanCount = members.filter((member) => member.isPradhan).length;
     title.textContent = `${data.district} · ${data.block}`;
     subtitle.textContent =
       `${villages.length.toLocaleString('en-IN')} गाँव · ${cells.length.toLocaleString('en-IN')} ग्राम पंचायत · ` +
-      `${members.length.toLocaleString('en-IN')} टीम सदस्य`;
-    status.textContent =
-      `300+: ${(bucketCounts['300+'] || 0).toLocaleString('en-IN')}, ` +
-      `100–300: ${(bucketCounts['100-300'] || 0).toLocaleString('en-IN')}, ` +
-      `<100: ${(bucketCounts['<100'] || 0).toLocaleString('en-IN')}.`;
+      `${members.length.toLocaleString('en-IN')} निर्वाचित सदस्य`;
+    status.textContent = data.election
+      ? `चुनाव वर्कबुक: ${data.election.matched.toLocaleString('en-IN')}/${data.election.gps.toLocaleString('en-IN')} ` +
+        `ग्राम पंचायत मिलीं · ${pradhanCount.toLocaleString('en-IN')} प्रधान · ` +
+        `${Math.max(0, members.length - pradhanCount).toLocaleString('en-IN')} वार्ड सदस्य`
+      : 'इस ब्लॉक का चुनाव वर्कबुक डेटा उपलब्ध नहीं है।';
   }
 
   async function loadNetwork(id, signal) {

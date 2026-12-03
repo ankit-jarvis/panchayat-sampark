@@ -8,6 +8,12 @@ import { loadBooths } from './lib/csv.mjs';
 import { loadBoothMeta, assembleBoothOrg, writeBoothOrg, attachOrgSummaries } from './lib/org.mjs';
 import { matchVillages, fold } from './lib/match.mjs';
 import {
+  DISTRICT_ALIASES,
+  assignElectionMatches,
+  prepareElectionName,
+  scorePreparedElectionNames,
+} from './lib/election.mjs';
+import {
   readJson,
   writeJson,
   simplifyTopo,
@@ -28,6 +34,7 @@ const NETWORK_DATA = resolve(BUILD, 'village-networks');
 const NETWORK_BOUNDARIES = resolve(MAP, 'village-networks');
 const REPORTS = resolve('reports');
 const PANCHAYAT_SUMMARIES = resolve(RAW, 'amethi-panchayat.json');
+const PANCHAYAT_TEAMS = resolve(RAW, 'panchayat-teams.json');
 
 const t0 = Date.now();
 const log = (msg) => console.log(`[data ${((Date.now() - t0) / 1000).toFixed(1)}s] ${msg}`);
@@ -63,6 +70,18 @@ for (const [key, path] of Object.entries(files)) {
 }
 if (!existsSync(PANCHAYAT_SUMMARIES)) {
   throw new Error(`Missing Amethi Panchayat summaries: ${PANCHAYAT_SUMMARIES}`);
+}
+
+// Elected GP teams are optional: without them the network still renders, but
+// every village is shown without a roster.
+const panchayatTeams = existsSync(PANCHAYAT_TEAMS) ? readJson(PANCHAYAT_TEAMS) : null;
+if (panchayatTeams) {
+  log(
+    `election workbook: ${panchayatTeams.totals?.gps?.toLocaleString('en-IN') ?? '?'} GPs across ` +
+      `${panchayatTeams.totals?.blocks?.toLocaleString('en-IN') ?? '?'} blocks`,
+  );
+} else {
+  log(`no ${PANCHAYAT_TEAMS} — village networks will have no elected teams`);
 }
 
 rmSync(BUILD, { recursive: true, force: true });
@@ -397,14 +416,129 @@ for (const village of villageMeta) {
   networkGroups.get(key).villages.push(village);
 }
 
+// ------------------------------------------------------ 6. election teams
+// The workbook stores a GP's Pradhan row followed by its elected ward members.
+// scripts/build-election-teams.py converts that into compact Hindi-keyed JSON;
+// the matching below joins those names to the transliterated Census layer.
+const electionCache = new Map();
+function prepareElection(value, devanagari = false) {
+  const key = `${devanagari ? 'h' : 'e'}:${value}`;
+  if (!electionCache.has(key)) {
+    electionCache.set(key, prepareElectionName(value, { devanagari }));
+  }
+  return electionCache.get(key);
+}
+const electionScore = (hindi, english) =>
+  scorePreparedElectionNames(prepareElection(hindi, true), prepareElection(english));
+
+function teamForGroup(key, gp, score) {
+  const [name, gender, reservation, age, vidhansabha, father, address] = gp.p ?? [];
+  const pradhan = {
+    id: `${key}:p`,
+    role: 'ग्राम प्रधान',
+    isPradhan: true,
+    name: name ?? '',
+    gender: gender ?? '',
+    reservation: reservation ?? '',
+    age: age ?? '',
+    vidhansabha: vidhansabha ?? '',
+    father: father ?? '',
+    address: address ?? '',
+    result: 'विजेता',
+  };
+  const members = (gp.m ?? []).map((m, index) => ({
+    id: `${key}:m${index + 1}`,
+    role: 'वार्ड सदस्य',
+    isPradhan: false,
+    ward: m[0] ?? '',
+    name: m[1] ?? '',
+    gender: m[2] ?? '',
+    reservation: m[3] ?? '',
+    age: m[4] ?? '',
+    result: m[5] ?? '',
+    father: m[6] ?? '',
+  }));
+  return {
+    match: { score: Number(score.toFixed(3)), workbookName: gp.name ?? '' },
+    pradhan,
+    members,
+  };
+}
+
 const networkIndex = new Map();
 const villageToNetwork = new Map();
-let networkId = 0;
 const orderedNetworks = [...networkGroups.values()].sort(
   (a, b) => a.district.localeCompare(b.district, 'en') || a.blockKey.localeCompare(b.blockKey, 'en'),
 );
+orderedNetworks.forEach((group, index) => {
+  group.id = String(index + 1);
+});
+const networkId = orderedNetworks.length;
+
+// Map workbook district/block names onto the Census-derived network blocks
+// once, so each block's GP roster can be attached while its chunk is written.
+const networkDistrictNames = [...new Set(orderedNetworks.map((group) => group.district))];
+const networkBlocks = orderedNetworks.map((group) => ({
+  id: group.id,
+  district: group.district,
+  name: group.blockName,
+  group,
+}));
+const workbookBlockByNetworkId = new Map();
+const electionCoverage = {
+  blocks: 0,
+  workbookBlocks: 0,
+  gps: 0,
+  workbookGps: 0,
+};
+if (panchayatTeams?.districts) {
+  const hindiDistricts = Object.keys(panchayatTeams.districts);
+  const districtAssignments = assignElectionMatches(hindiDistricts, networkDistrictNames, {
+    scoreOf: (hindi, english) => electionScore(hindi, english),
+  });
+  const workbookDistrict = new Map();
+  hindiDistricts.forEach((hindi, index) => {
+    workbookDistrict.set(
+      hindi,
+      DISTRICT_ALIASES.get(hindi) ?? districtAssignments[index]?.candidate ?? null,
+    );
+  });
+
+  const usedNetworkBlocks = new Set();
+  for (const [hindiDistrict, districtValue] of Object.entries(panchayatTeams.districts)) {
+    const englishDistrict = workbookDistrict.get(hindiDistrict);
+    if (!englishDistrict) continue;
+    const candidates = networkBlocks.filter(
+      (block) => block.district === englishDistrict && !usedNetworkBlocks.has(block.id),
+    );
+    const hindiBlocks = Object.keys(districtValue.blocks);
+    electionCoverage.workbookBlocks += hindiBlocks.length;
+    const assignments = assignElectionMatches(hindiBlocks, candidates, {
+      threshold: 0.55,
+      scoreOf: (hindi, block) => electionScore(hindi, block.name),
+    });
+    hindiBlocks.forEach((hindiBlock, index) => {
+      const assignment = assignments[index];
+      if (!assignment) return;
+      const workbookBlock = districtValue.blocks[hindiBlock];
+      usedNetworkBlocks.add(assignment.candidate.id);
+      electionCoverage.workbookGps += workbookBlock.gps.length;
+      workbookBlockByNetworkId.set(assignment.candidate.id, {
+        workbookBlock,
+        hindiDistrict,
+        hindiBlock,
+        score: assignment.score,
+      });
+    });
+  }
+  log(
+    `election blocks matched: ${workbookBlockByNetworkId.size.toLocaleString('en-IN')}/` +
+      `${electionCoverage.workbookBlocks.toLocaleString('en-IN')}`,
+  );
+}
+
 for (const group of orderedNetworks) {
-  const id = String(++networkId);
+  const id = group.id;
   const nodes = group.villages.map((village) => ({
     id: village.id,
     name: village.name || 'अनाम गाँव',
@@ -422,14 +556,30 @@ for (const group of orderedNetworks) {
       location: node.location,
     });
   }
-  const gpGroups = new Map();
+
+  // One group per GP code, plus a singleton group for villages the Census
+  // layer does not link to a GP. The elected roster is attached to a group,
+  // never duplicated across every village polygon in the same panchayat.
+  const allGroups = new Map();
   for (const node of nodes) {
-    if (!node.gpCode) continue;
-    if (!gpGroups.has(node.gpCode)) gpGroups.set(node.gpCode, []);
-    gpGroups.get(node.gpCode).push(node);
+    const key = node.gpCode ? `gp:${node.gpCode}` : `v:${node.id}`;
+    if (!allGroups.has(key)) {
+      allGroups.set(key, {
+        key,
+        gpCode: node.gpCode,
+        label: node.gpName || node.name,
+        nodes: [],
+      });
+    }
+    const item = allGroups.get(key);
+    item.nodes.push(node);
+    if (!item.label && node.gpName) item.label = node.gpName;
   }
+  const linkGroups = [...allGroups.values()].filter((item) => item.gpCode);
+
   const links = [];
-  for (const members of gpGroups.values()) {
+  for (const item of linkGroups) {
+    const members = item.nodes;
     members.sort(
       (a, b) =>
         (a.location?.[0] ?? 0) - (b.location?.[0] ?? 0) ||
@@ -444,11 +594,48 @@ for (const group of orderedNetworks) {
       });
     }
   }
+
+  const teams = {};
+  let matchedGps = 0;
+  const mappedBlock = workbookBlockByNetworkId.get(id);
+  if (mappedBlock) {
+    const candidates = [...allGroups.values()];
+    for (const candidate of candidates) {
+      candidate._prepared = prepareElection(candidate.label);
+    }
+    const gps = mappedBlock.workbookBlock.gps;
+    const assignments = assignElectionMatches(gps, candidates, {
+      threshold: 0.64,
+      scoreOf: (gp, candidate) =>
+        scorePreparedElectionNames(prepareElection(gp.name, true), candidate._prepared),
+      // A real GP group wins ties over an unlinked village polygon.
+      bonusOf: (gp, candidate) => (candidate.gpCode ? 0.02 : 0),
+    });
+    assignments.forEach((assignment, index) => {
+      if (!assignment?.candidate?.label) return;
+      const key = assignment.candidate.key;
+      teams[key] = teamForGroup(key, gps[index], assignment.score);
+      matchedGps++;
+    });
+    electionCoverage.blocks++;
+    electionCoverage.gps += matchedGps;
+  }
+
   writeJson(resolve(NETWORK_DATA, `${id}.json`), {
     district: group.district,
     block: group.blockName,
     nodes,
     links,
+    teams,
+    election: mappedBlock
+      ? {
+          district: mappedBlock.hindiDistrict,
+          block: mappedBlock.hindiBlock,
+          gps: mappedBlock.workbookBlock.gps.length,
+          matched: matchedGps,
+          score: Number(mappedBlock.score.toFixed(3)),
+        }
+      : null,
   });
 
   if (!networkIndex.has(group.district)) networkIndex.set(group.district, []);
@@ -456,7 +643,8 @@ for (const group of orderedNetworks) {
     id,
     name: group.blockName,
     villages: nodes.length,
-    gps: gpGroups.size,
+    gps: linkGroups.length,
+    teams: matchedGps,
   });
 }
 
@@ -860,6 +1048,17 @@ const meta = {
     labelAcPairs: labelEntries.length,
   },
   match: matchStats,
+  election: panchayatTeams
+    ? {
+        source: panchayatTeams.source,
+        generatedAt: panchayatTeams.generatedAt,
+        designations: panchayatTeams.designations,
+        ...electionCoverage,
+        gpCoveragePct: electionCoverage.workbookGps
+          ? Number(((electionCoverage.gps / electionCoverage.workbookGps) * 100).toFixed(1))
+          : 0,
+      }
+    : null,
   org: boothOrg.org,
   indexWeights: INDEX_WEIGHTS,
   layers,

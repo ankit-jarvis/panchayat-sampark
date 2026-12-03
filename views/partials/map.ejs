@@ -98,7 +98,7 @@
       <h2 id="network-title">गाँव और ग्राम पंचायत</h2>
       <p id="network-subtitle"></p>
     </div>
-    <svg id="network-svg" role="group" aria-label="ग्राम पंचायत समूह, टीम सदस्य वृत्त, और एक ही विधानसभा की सम्बन्ध रेखाएँ"></svg>
+    <svg id="network-svg" role="group" aria-label="ग्राम पंचायत समूह, निर्वाचित टीम सदस्य वृत्त, और एक ही विधानसभा की सम्बन्ध रेखाएँ"></svg>
     <div class="network-zoom-btns" role="group" aria-label="नेटवर्क ज़ूम और लेआउट">
       <button type="button" id="network-zoom-in" title="ज़ूम इन" aria-label="ज़ूम इन">+</button>
       <button type="button" id="network-zoom-out" title="ज़ूम आउट" aria-label="ज़ूम आउट">−</button>
@@ -106,23 +106,23 @@
       <button type="button" id="network-reheat" title="लेआउट हिलाएँ" aria-label="लेआउट हिलाएँ">✧</button>
     </div>
     <div class="network-legend" role="group" aria-label="ग्राम नेटवर्क की कुंजी">
-      <span><i class="network-legend-dot"></i> टीम सदस्य · वृत्त, आकार = प्रभाव</span>
-      <span><i class="network-legend-pradhan"></i> ग्राम प्रधान · घेरा</span>
+      <span><i class="network-legend-dot"></i> निर्वाचित सदस्य · वृत्त</span>
+      <span><i class="network-legend-pradhan"></i> ग्राम प्रधान · सुनहरा वृत्त</span>
       <span><i class="network-legend-ring"></i> ग्राम पंचायत समूह</span>
       <span><i class="network-legend-line"></i> एक ही विधानसभा की निकट पंचायतें</span>
-      <span><i class="network-legend-influence"></i> क्लिक: गाँव की टीम और प्रभाव-स्तर</span>
+      <span><i class="network-legend-influence"></i> क्लिक: ग्राम पंचायत की निर्वाचित टीम</span>
       <span><i class="network-legend-boundary"></i> SOI गाँव संदर्भ</span>
     </div>
     <div id="influence-panel" class="influence-panel" role="dialog" aria-modal="false" aria-labelledby="influence-title" aria-describedby="influence-subtitle" tabindex="-1">
       <div class="influence-panel-head">
         <div>
-          <h3 id="influence-title">प्रभाव विवरण</h3>
-          <p id="influence-subtitle">टीम सदस्य चुनें</p>
+          <h3 id="influence-title">ग्राम पंचायत टीम</h3>
+          <p id="influence-subtitle">टीम देखने के लिए सदस्य चुनें</p>
         </div>
-        <button type="button" id="influence-close" class="influence-close" aria-label="प्रभाव विवरण बंद करें">×</button>
+        <button type="button" id="influence-close" class="influence-close" aria-label="टीम विवरण बंद करें">×</button>
       </div>
-      <svg id="influence-svg" role="img" aria-label="प्रभाव का ग्रे बबल चार्ट"></svg>
-      <div class="influence-legend">ग्रे बबल: चुने सदस्य के प्रभाव-स्तर का विवरण</div>
+      <div id="influence-list" class="influence-list" role="list"></div>
+      <div id="influence-legend" class="influence-legend">ग्राम पंचायत की निर्वाचित टीम</div>
     </div>
     <div id="network-tip" aria-hidden="true"></div>
   </div>

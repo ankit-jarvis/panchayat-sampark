@@ -143,8 +143,8 @@ try {
     mapSource.includes('zone-label-value') && mapSource.includes('zoneDescription') &&
     !mapSource.includes('campaignScale') && !mapSource.includes('campaignOpacity') &&
     !mapSource.includes('setProgress') && !mainSource.includes('map.setProgress('));
-  check('village network dataviz is still wired', mainSource.includes('createVillageNetwork') && networkSource.includes('network-cells') && networkSource.includes('network-edges') && networkSource.includes('renderInfluenceDetail'));
-  check('village network controls and influence panel are rendered', ['network-district', 'network-block', 'network-status', 'network-svg', 'influence-panel'].every((id) => html.includes(`id="${id}"`)));
+  check('village network dataviz is still wired', mainSource.includes('createVillageNetwork') && networkSource.includes('network-cells') && networkSource.includes('network-edges') && networkSource.includes('renderTeamDetail'));
+  check('village network controls and elected-team panel are rendered', ['network-district', 'network-block', 'network-status', 'network-svg', 'influence-panel', 'influence-list'].every((id) => html.includes(`id="${id}"`)));
   check('gram network uses force links and repulsion', ['forceLink', 'forceManyBody', 'buildCellLinks', 'buildMemberLinks', 'alphaDecay'].every((token) => networkSource.includes(token)));
   check('gram network reheat control is rendered and wired', html.includes('id="network-reheat"') && networkSource.includes("getElementById('network-reheat')") && networkSource.includes('reheatLayout'));
   check('Lok Sabha filter is wired to the map and AC list', mapSource.includes('selectPc') && mapSource.includes('pc-match') && mainSource.includes('map.selectPc(') && mainSource.includes('setOnPcSelect'));
@@ -278,6 +278,11 @@ try {
   const networkResponse = await get(`/api/village-network/${networkBlock.id}`);
   const network = await networkResponse.json();
   check('village network block returns villages', networkResponse.status === 200 && network.nodes.length === networkBlock.villages);
+  check(
+    'village network block carries elected GP rosters',
+    Array.isArray(network.nodes) &&
+      network.nodes.some((node) => Array.isArray(node.team) && node.team.some((member) => member.isPradhan)),
+  );
   const networkBoundariesResponse = await get(`/data/village-networks/${networkBlock.id}.topo.json`);
   check('SOI network boundary chunk is served', networkBoundariesResponse.status === 200);
   const networkBoundaries = await networkBoundariesResponse.json();

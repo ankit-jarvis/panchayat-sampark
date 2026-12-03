@@ -81,10 +81,14 @@ fabricated down to districts. The drill-down section (`#drill`) enables
 click-to-open ACs, and `/#ac-135` deep-links into a constituency.
 
 The village-network view remains a separate full-map visualization: district
-and block selectors load per-block village/GP clusters, team-member circles
-sized by influence, assembly links, and a grey level-of-influence bubble chart
-on member click. Its controls live in `views/partials/network.ejs`; the SVG and
-influence panel live in `views/partials/map.ejs`.
+and block selectors load per-block village/GP clusters, one circle per elected
+panchayat member (the pradhan in gold), assembly links, and the Gram Panchayat's
+elected roster on member click. Rosters come from the election workbook
+(`Data/panchayat-teams.json`, produced by `scripts/build-election-teams.py`) and
+are joined to Census GP names by `scripts/lib/election.mjs`; GPs without a
+workbook match stay as empty cells rather than showing invented members. Its
+controls live in `views/partials/network.ejs`; the SVG and roster panel live in
+`views/partials/map.ejs`.
 
 The three-tier panchayat card replaces the static post table with a log-scaled
 bar chart of all six elected posts plus a share bar for the 8,76,980 rural total

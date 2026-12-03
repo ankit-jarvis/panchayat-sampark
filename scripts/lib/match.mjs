@@ -7,7 +7,7 @@
 
 const ARTIFACT_TOKEN = /^(a0|b0|m0|mu0|mu|must|m|a|b|0|1|2|3)$/;
 
-const PHONETIC_RULES = [
+export const PHONETIC_RULES = [
   [/chh/g, 'c'],
   [/ph/g, 'f'],
   [/gh/g, 'g'],
@@ -27,7 +27,7 @@ const PHONETIC_RULES = [
   [/y/g, 'i'],
 ];
 
-export function fold(value) {
+export function phonetic(value) {
   const cleaned = String(value ?? '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -40,7 +40,11 @@ export function fold(value) {
     .join(' ');
   let out = cleaned;
   for (const [re, to] of PHONETIC_RULES) out = out.replace(re, to);
-  return out.replace(/([a-z])\1+/g, '$1').replace(/\s+/g, ' ').trim();
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+export function fold(value) {
+  return phonetic(value).replace(/([a-z])\1+/g, '$1').trim();
 }
 
 export const skeleton = (value) => fold(value).replace(/[aeiou]/g, '');
