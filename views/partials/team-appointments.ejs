@@ -28,7 +28,19 @@
       </table>
     </div>
 
-    <div class="team-bar" role="group" aria-label="टीम संरचना नियंत्रण">
+    <div class="team-scroll">
+      <div class="team-wrap">
+        <ul class="team-tree" id="team-tree" aria-label="प्रदेश से विधानसभा तक टीम संरचना"></ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="team-bar team-dock" role="group" aria-label="टीम संरचना नियंत्रण" data-team-bar>
+    <button type="button" class="team-bar-toggle" id="team-bar-toggle" aria-expanded="false" aria-controls="team-bar-controls">
+      <span class="team-bar-toggle-icon" aria-hidden="true">☰</span>
+      <span>टीम नियंत्रण</span>
+    </button>
+    <div class="team-bar-controls" id="team-bar-controls">
       <label class="sr" for="team-search">नाम, ज़िला या विधानसभा खोजें</label>
       <input type="search" id="team-search" placeholder="नाम, ज़िला या विधानसभा खोजें" autocomplete="off">
       <button type="button" id="team-expand">सब खोलें</button>
@@ -37,12 +49,6 @@
         <span class="theme-toggle-icon" aria-hidden="true">☀</span>
         <span class="theme-toggle-text">लाइट मोड</span>
       </button>
-    </div>
-
-    <div class="team-scroll">
-      <div class="team-wrap">
-        <ul class="team-tree" id="team-tree" aria-label="प्रदेश से विधानसभा तक टीम संरचना"></ul>
-      </div>
     </div>
   </div>
 </section>

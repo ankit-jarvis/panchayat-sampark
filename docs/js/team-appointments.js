@@ -244,9 +244,68 @@
       });
   }
 
+  // Keep the controls together in a fixed bottom-left dock, but only while the
+  // team section itself is on screen. The collapsed trigger opens the full bar
+  // on hover, keyboard focus or tap.
+  const section = tree.closest('.step') || tree;
+  const bar = document.querySelector('[data-team-bar]');
+  if (bar) {
+    const barToggle = document.getElementById('team-bar-toggle');
+    const barSearch = document.getElementById('team-search');
+
+    const setBarOpen = (open, focusSearch = false) => {
+      bar.classList.toggle('is-open', open);
+      barToggle?.setAttribute('aria-expanded', String(open));
+      if (open && focusSearch) barSearch?.focus({ preventScroll: true });
+    };
+
+    barToggle?.addEventListener('click', () => {
+      const open = !bar.classList.contains('is-open');
+      setBarOpen(open, open);
+    });
+
+    bar.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      setBarOpen(false);
+      barToggle?.focus({ preventScroll: true });
+    });
+
+    bar.addEventListener('focusout', () => {
+      requestAnimationFrame(() => {
+        if (!bar.contains(document.activeElement)) setBarOpen(false);
+      });
+    });
+
+    document.addEventListener('pointerdown', (event) => {
+      if (!bar.classList.contains('is-open') || bar.contains(event.target)) return;
+      setBarOpen(false);
+    });
+
+    const setBarVisible = (visible) => {
+      bar.classList.toggle('is-active', visible);
+      // The hidden dock must not keep focusable controls in the tab order.
+      bar.toggleAttribute('inert', !visible);
+      if (!visible) setBarOpen(false);
+    };
+
+    setBarVisible(false);
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(
+        ([entry]) => setBarVisible(entry.isIntersecting),
+        { threshold: 0 },
+      ).observe(section);
+    } else {
+      const updateBar = () => {
+        const rect = section.getBoundingClientRect();
+        setBarVisible(rect.top < window.innerHeight && rect.bottom > 0);
+      };
+      updateBar();
+      window.addEventListener('scroll', updateBar, { passive: true });
+    }
+  }
+
   // ScrollTrigger fetches the tree before the section arrives, so the lazy
   // DOM build never happens in the middle of the team/summaries transition.
-  const section = tree.closest('.step') || tree;
   const hasScrollTrigger =
     typeof window.gsap !== 'undefined' && typeof window.ScrollTrigger !== 'undefined';
 

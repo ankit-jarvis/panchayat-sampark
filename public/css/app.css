@@ -3189,6 +3189,115 @@ body.map-hidden #map {
   color: #fff;
 }
 
+/* The team controls become a bottom-left overlay only while #team is on
+   screen. A compact trigger keeps the section readable; hover, keyboard focus
+   or a tap opens the full search/expand/theme panel. */
+.team-bar.team-dock {
+  position: fixed;
+  left: max(12px, env(safe-area-inset-left, 0px));
+  bottom: calc(12px + var(--pad-bottom));
+  z-index: 30;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 0;
+  margin: 0;
+  max-width: calc(100vw - 24px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(12px);
+  transition: opacity 180ms ease, transform 180ms ease, visibility 0s linear 180ms;
+}
+
+.team-bar.team-dock.is-active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+  transition-delay: 0s;
+}
+
+.team-bar.team-dock .team-bar-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 14px;
+  background: var(--ui-solid);
+  color: var(--ui-text);
+  border: 1px solid var(--or-ink);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  font: 700 13px/1 Poppins, sans-serif;
+  cursor: pointer;
+}
+
+.team-bar.team-dock .team-bar-toggle-icon {
+  font-size: 16px;
+  line-height: 1;
+  color: var(--accent-ui);
+}
+
+.team-bar.team-dock .team-bar-toggle:hover,
+.team-bar.team-dock .team-bar-toggle:focus-visible,
+.team-bar.team-dock .team-bar-toggle[aria-expanded='true'] {
+  background: var(--or-ink);
+  color: #fff;
+}
+
+.team-bar.team-dock .team-bar-toggle:hover .team-bar-toggle-icon,
+.team-bar.team-dock .team-bar-toggle:focus-visible .team-bar-toggle-icon,
+.team-bar.team-dock .team-bar-toggle[aria-expanded='true'] .team-bar-toggle-icon {
+  color: #fff;
+}
+
+.team-bar.team-dock .team-bar-controls {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: min(560px, calc(100vw - 24px));
+  padding: 10px;
+  background: var(--ui-bg);
+  border: 1px solid var(--or-ink);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(8px);
+  transition: opacity 150ms ease, transform 150ms ease, visibility 0s linear 150ms;
+}
+
+.team-bar.team-dock .team-bar-controls input[type='search'] {
+  flex: 1 1 240px;
+  min-width: 160px;
+}
+
+.team-bar.team-dock:hover .team-bar-controls,
+.team-bar.team-dock.is-open .team-bar-controls {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+  transition-delay: 0s;
+}
+
+@media (max-width: 760px) {
+  .team-bar.team-dock {
+    left: max(10px, env(safe-area-inset-left, 0px));
+    bottom: calc(10px + var(--pad-bottom));
+  }
+
+  .team-bar.team-dock .team-bar-controls {
+    width: calc(100vw - 20px);
+    padding: 8px;
+  }
+}
+
 .team-scroll {
   overflow-x: auto;
   padding: 8px 0 26px;

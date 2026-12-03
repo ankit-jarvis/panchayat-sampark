@@ -408,6 +408,14 @@ try {
   check('team tree is wired for search and expand/collapse',
     ['team-search', 'team-expand', 'team-collapse', 'team-tree'].every((id) => html.includes(`id="${id}"`)) &&
     ['team-node', 'team-hit', 'const teamDataUrl', 'fetch(teamDataUrl)'].every((token) => teamScript.includes(token)));
+  check('team controls dock bottom-left only while the team section is visible',
+    html.includes('class="team-bar team-dock"') &&
+    html.includes('id="team-bar-toggle"') &&
+    html.includes('id="team-bar-controls"') &&
+    /\.team-bar\.team-dock\s*\{[^}]*position:\s*fixed/.test(cssText) &&
+    teamScript.includes("bar.classList.toggle('is-active', visible)") &&
+    teamScript.includes('new IntersectionObserver') &&
+    teamScript.includes('observe(section)'));
   check('team cards stay compact in a left-to-right org chart',
     /\.team-node-card\s*\{[^}]*flex-direction:\s*row/.test(cssText) &&
     /\.team-people\s*\{[^}]*flex-direction:\s*column/.test(cssText) &&
