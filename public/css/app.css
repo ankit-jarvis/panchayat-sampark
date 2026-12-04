@@ -3316,6 +3316,27 @@ body.map-hidden #map {
   display: inline-block;
   min-width: 100%;
   text-align: left;
+  position: relative;
+}
+
+/* SVG overlay that draws the org-chart connectors between cards. It is sized to
+   the full scrollable wrap and redrawn (see team-appointments.js) whenever a
+   node opens or closes so the lines always track the live card positions. */
+.team-links {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.team-links path {
+  fill: none;
+  stroke: var(--line-ui);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .team-tree,
@@ -3350,50 +3371,8 @@ body.map-hidden #map {
   padding: 0;
 }
 
-/* Short horizontal stub from the parent spine into each child card. */
-.team-tree li::before {
-  content: '';
-  position: absolute;
-  left: -26px;
-  top: 50%;
-  width: 26px;
-  border-top: 2px solid var(--line-ui);
-}
-
-/* Vertical spine joining siblings, and the stub from the parent card. */
-.team-tree ul::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  /* Clip the vertical spine so it only runs between the first and last child
-     centres instead of extending past them into the list padding. */
-  top: 46px;
-  bottom: 46px;
-  border-left: 2px solid var(--line-ui);
-}
-
-.team-tree ul::after {
-  content: '';
-  position: absolute;
-  left: -26px;
-  top: 50%;
-  width: 26px;
-  border-top: 2px solid var(--line-ui);
-}
-
-.team-tree > li::before {
-  display: none;
-}
-
-/* One child gets a single straight connector instead of a spine. */
-.team-children-single::before,
-.team-children-single > li::before {
-  display: none;
-}
-
-.team-children-single::after {
-  width: 52px;
-}
+/* Connectors are drawn by the .team-links SVG overlay, not CSS pseudo-elements,
+   so they stay aligned while a branch animates open or closed. */
 
 .team-node-card {
   box-sizing: border-box;
@@ -3408,6 +3387,8 @@ body.map-hidden #map {
   padding: 8px 10px 7px;
   text-align: left;
   border-top: 4px solid var(--or-ink);
+  position: relative;
+  z-index: 1;
 }
 
 .team-l0 { width: 360px; }

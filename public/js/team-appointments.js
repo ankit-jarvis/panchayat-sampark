@@ -150,11 +150,139 @@
     };
     collect(root);
     tree.innerHTML = nodeHtml(root, 0, stats);
+    scheduleDraw();
+  }
+
+  // The connectors are a single SVG overlay sized to the whole wrap. It is
+  // redrawn from the live card geometry so the lines follow every open/close
+  // frame instead of being frozen CSS pseudo-elements.
+  const wrap = tree.closest('.team-wrap');
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  let links = wrap?.querySelector(':scope > .team-links') || null;
+  if (wrap && !links) {
+    links = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    links.setAttribute('class', 'team-links');
+    links.setAttribute('aria-hidden', 'true');
+    links.setAttribute('focusable', 'false');
+    wrap.insertBefore(links, tree);
+  }
+
+  let drawQueued = false;
+  function scheduleDraw() {
+    if (!links || drawQueued) return;
+    drawQueued = true;
+    requestAnimationFrame(() => {
+      drawQueued = false;
+      drawLinks();
+    });
+  }
+
+  function drawLinks() {
+    if (!links || !wrap) return;
+    const wrapRect = wrap.getBoundingClientRect();
+    const width = wrap.offsetWidth;
+    const height = wrap.offsetHeight;
+    links.setAttribute('width', width);
+    links.setAttribute('height', height);
+    links.setAttribute('viewBox', `0 0 ${width} ${height}`);
+
+    const segments = [];
+    tree.querySelectorAll('li.team-node.open').forEach((li) => {
+      const ul = li.querySelector(':scope > ul.team-children');
+      if (!ul || ul.offsetParent === null) return;
+      const card = li.querySelector(':scope > .team-node-card');
+      if (!card) return;
+
+      const cardRect = card.getBoundingClientRect();
+      const parentX = cardRect.right - wrapRect.left;
+      const parentY = cardRect.top + cardRect.height / 2 - wrapRect.top;
+      const spineX = ul.getBoundingClientRect().left - wrapRect.left;
+
+      const rows = [];
+      ul.querySelectorAll(':scope > li > .team-node-card').forEach((childCard) => {
+        if (childCard.offsetParent === null) return;
+        const rect = childCard.getBoundingClientRect();
+        rows.push({ x: rect.left - wrapRect.left, y: rect.top + rect.height / 2 - wrapRect.top });
+      });
+      if (!rows.length) return;
+
+      const n = (value) => value.toFixed(1);
+      // Parent card → spine, the vertical spine, then a stub into each child.
+      segments.push(`M${n(parentX)},${n(parentY)}H${n(spineX)}`);
+      segments.push(`M${n(spineX)},${n(rows[0].y)}V${n(rows[rows.length - 1].y)}`);
+      for (const row of rows) segments.push(`M${n(spineX)},${n(row.y)}H${n(row.x)}`);
+    });
+
+    links.innerHTML = segments.length ? `<path d="${segments.join(' ')}" />` : '';
+  }
+
+  function setOpen(li, open, animate = true) {
+    const ul = li?.querySelector(':scope > ul.team-children');
+    if (!ul) return;
+    const useMotion = animate && !reduceMotion && window.gsap;
+
+    window.gsap?.killTweensOf(ul);
+
+    if (open) {
+      li.classList.add('open');
+      if (!useMotion) {
+        ul.style.display = 'flex';
+        ul.style.height = '';
+        ul.style.opacity = '';
+        ul.style.overflow = '';
+        scheduleDraw();
+        return;
+      }
+      ul.style.display = 'flex';
+      ul.style.overflow = 'hidden';
+      window.gsap.set(ul, { height: 0, opacity: 0 });
+      window.gsap.to(ul, {
+        height: 'auto',
+        opacity: 1,
+        duration: 0.34,
+        ease: 'power2.out',
+        onUpdate: scheduleDraw,
+        onComplete: () => {
+          ul.style.height = '';
+          ul.style.opacity = '';
+          ul.style.overflow = '';
+          scheduleDraw();
+        },
+      });
+      window.gsap.fromTo(
+        ul.querySelectorAll(':scope > li > .team-node-card'),
+        { opacity: 0, x: -8 },
+        { opacity: 1, x: 0, duration: 0.3, stagger: 0.03, ease: 'power2.out', clearProps: 'opacity,transform' },
+      );
+    } else {
+      li.classList.remove('open');
+      if (!useMotion) {
+        ul.style.display = 'none';
+        scheduleDraw();
+        return;
+      }
+      ul.style.overflow = 'hidden';
+      window.gsap.to(ul, {
+        height: 0,
+        opacity: 0,
+        duration: 0.26,
+        ease: 'power2.in',
+        onUpdate: scheduleDraw,
+        onComplete: () => {
+          ul.style.display = 'none';
+          ul.style.height = '';
+          ul.style.opacity = '';
+          ul.style.overflow = '';
+          scheduleDraw();
+        },
+      });
+    }
+    scheduleDraw();
   }
 
   function toggle(li) {
     const card = li?.querySelector(':scope > .team-node-card');
-    if (card?.getAttribute('role') === 'button') li.classList.toggle('open');
+    if (card?.getAttribute('role') === 'button') setOpen(li, !li.classList.contains('open'));
   }
 
   tree.addEventListener('click', (event) => {
@@ -169,11 +297,11 @@
   });
 
   $('team-expand').addEventListener('click', () => {
-    tree.querySelectorAll('.team-node').forEach((li) => li.classList.add('open'));
+    tree.querySelectorAll('.team-node').forEach((li) => setOpen(li, true));
   });
   $('team-collapse').addEventListener('click', () => {
     tree.querySelectorAll('.team-node').forEach((li, index) => {
-      if (index) li.classList.remove('open');
+      if (index) setOpen(li, false);
     });
   });
 
@@ -186,11 +314,19 @@
       li.querySelector(':scope > .team-node-card')?.classList.add('team-hit');
       let parent = li.parentElement?.closest('.team-node');
       while (parent) {
-        parent.classList.add('open');
+        setOpen(parent, true, false);
         parent = parent.parentElement?.closest('.team-node');
       }
     });
   });
+
+  // Keep the connectors glued to the cards through any layout change (resize,
+  // font swap, or a branch animating its height).
+  if (wrap && 'ResizeObserver' in window) {
+    new ResizeObserver(scheduleDraw).observe(wrap);
+  } else {
+    window.addEventListener('resize', scheduleDraw, { passive: true });
+  }
 
   const scriptParams = new URLSearchParams(document.currentScript?.src.split('?')[1] || '');
   const dataVersion = scriptParams.get('v') || scriptParams.get('ui') || '';
