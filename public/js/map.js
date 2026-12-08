@@ -141,8 +141,9 @@ export function createMap({ boot }) {
     (boot.districts || []).map((d) => d[1]),
     ORANGE,
   );
-  // Six zones: each region is shown as its own 100% (full appointment status),
-  // not shaded as a fraction of the whole state.
+  // Six zones: a deeper tint means a larger share of all appointments.
+  // Domain is the real min..max share so the six zones spread across distinct
+  // shades (a 0..max domain collapsed most zones into the same bucket).
   const ZONE_TINTS = [
     'rgba(255, 98, 0, 0.20)',
     'rgba(255, 98, 0, 0.36)',
@@ -155,8 +156,8 @@ export function createMap({ boot }) {
     const min = shares.length ? Math.min(...shares) : 0;
     const max = shares.length ? Math.max(...shares) : 1;
     const span = max - min || 1;
-    // Keep a quantize scale (smoke-tested) but map every region to full (100%).
-    return d3.scaleQuantize().domain([min - span * 0.05, max + span * 0.05]).range([0.82, 0.82, 0.82, 0.82, 0.82]);
+    // Pad slightly so the min/max zones don't sit on a boundary edge.
+    return d3.scaleQuantize().domain([min - span * 0.05, max + span * 0.05]).range([0.20, 0.36, 0.52, 0.68, 0.84]);
   };
   const pcScale = d3.scaleQuantile(
     (boot.pc || []).map((p) => p[2]),
@@ -558,7 +559,7 @@ export function createMap({ boot }) {
       .append('text')
       .attr('class', 'zone-label-value')
       .attr('dy', '1.25em')
-      .text((f) => `${fmt(f.properties.appointed)} · राज्य का ${f.properties.share}%`);
+      .text((f) => `${fmt(f.properties.appointed)} · ${f.properties.share}%`);
   }
 
   // One bubble per district, sized by the selected tier's metric. The same
@@ -725,7 +726,7 @@ export function createMap({ boot }) {
     let title = '';
     let items = [];
     if (mode === 'campaign') {
-      title = 'नियुक्ति स्थिति · क्षेत्र (100%)';
+      title = 'नियुक्ति हिस्सेदारी · क्षेत्रवार';
       // zoneOpacityScale is a linear quantize scale, so its legend bands are
       // equal slices of the real share domain. Calling quantiles() here would abort boot.
       const shares = (cache.zones?.features || []).map((f) => Number(f.properties.share) || 0);
@@ -735,11 +736,10 @@ export function createMap({ boot }) {
       const lo = min - span * 0.05;
       const hi = max + span * 0.05;
       const bounds = d3.range(ZONE_TINTS.length + 1).map((step) => lo + ((hi - lo) * step) / ZONE_TINTS.length);
-      items = [
-        ['rgba(255, 98, 0, 0.82)', 'नियुक्ति पूर्ण · 100%'],
-      ];
-      // Keep the computed bounds in scope so the quantize legend shape stays valid.
-      void bounds;
+      items = ZONE_TINTS.map((color, i) => [
+        color,
+        `${bounds[i].toFixed(1)}–${bounds[i + 1].toFixed(1)}%`,
+      ]);
     } else if (mode === 'dt') {
       title = 'बूथ प्रति ज़िला';
       items = quantileItems(districtScale, (v) => fmt(v));
