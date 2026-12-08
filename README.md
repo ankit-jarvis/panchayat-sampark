@@ -1,4 +1,4 @@
-# उत्तर प्रदेश पंचायत अभियान · Scrollytelling map
+# उत्तर प्रदेश विशेष संपर्क अभियान · Scrollytelling map
 
 Server-rendered scrollytelling page for the 2026 panchayat campaign, built on the
 real files in `Data/` plus Survey of India village boundaries: 403 assembly

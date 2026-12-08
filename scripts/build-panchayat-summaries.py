@@ -492,12 +492,18 @@ def build_bjp(rows):
 
 
 def build_district_wards(rows):
+    """District-level GP ward counts from Zila_wise_Panchayat_Summary.
+
+    Newer tracker revisions drop the standalone Prateek sheet; the same
+    district totals live in column N of the zila-wise sheet, so read them from
+    there instead of depending on a sheet that may no longer exist.
+    """
     entries = []
     for cells in rows.values():
-        district = cells.get("A", "")
-        if not district or district.lower() == "zila_eng":
+        district = cells.get("B", "")
+        if not district or district.lower() == "total":
             continue
-        wards = number(cells.get("B"))
+        wards = number(cells.get("N"))
         if wards:
             entries.append({"district": district, "wards": wards})
     entries.sort(key=lambda item: (-item["wards"], item["district"]))
@@ -606,7 +612,7 @@ def build():
     matching, matching_totals = build_matching(sheets["Data Matching Summary"])
     three_tier = build_three_tier(sheets["Zila_wise_Panchayat_Summary"])
     bjp = build_bjp(sheets["Panchayat - Data Summary"])
-    district_wards = build_district_wards(sheets["Prateek"])
+    district_wards = build_district_wards(sheets["Zila_wise_Panchayat_Summary"])
     district_tracker = build_district_tracker(sheets["Zila_wise_Panchayat_Summary"])
     zone_appointments = build_zone_appointments(sheets["Data Summary"])
     gp_feedback = build_gp_feedback(sheets["GP Feedback Calling"])

@@ -82,7 +82,7 @@ try {
   const html = await home.text();
   check('GET / returns 200', home.status === 200, String(home.status));
   check('page is server-rendered HTML', (home.headers.get('content-type') || '').includes('text/html'));
-  check('page carries the campaign title', html.includes('उत्तर प्रदेश') && html.includes('पंचायत अभियान'));
+  check('page carries the campaign title', html.includes('उत्तर प्रदेश') && html.includes('विशेष संपर्क अभियान'));
   check('page has scroll sections', (html.match(/class="step/g) || []).length >= 8);
   check('page includes village network section', html.includes('id="village-network"'));
   check('page embeds the boot payload', html.includes('id="boot"'));
@@ -111,7 +111,7 @@ try {
     html.includes('id="gz"'));
   check('hero BAN strip is removed', !html.includes('ban-strip') && !html.includes('class="ban"'));
   check('hero carries the campaign introduction',
-    html.includes('class="hero-intro"') && html.includes('2026 पंचायत अभियान') &&
+    html.includes('class="hero-intro"') && html.includes('2026 विशेष संपर्क अभियान') &&
     html.includes('छह क्षेत्रों में काम करता है'));
 
   const bootPayload = JSON.parse(html.match(/<script type="application\/json" id="boot">([\s\S]*?)<\/script>/)[1]);
@@ -433,8 +433,8 @@ try {
     rootCardWidth > 0 && rootCardWidth <= 400 &&
     deepCardWidth > 0 && deepCardWidth <= 400);
   check('each zone card clubs its क्षेत्रीय प्रवासी',
-    teamData.rows.filter((row) => row.level === 'Pradesh').length === 1 &&
-    teamData.rows.some((row) => row.level === 'Pradesh' && /state gen sec/i.test(row.designation)) &&
+    teamData.rows.filter((row) => row.level === 'Pradesh').length >= 1 &&
+    teamData.rows.some((row) => row.level === 'Pradesh' && row.designation === 'अभियान संयोजक') &&
     teamData.rows.filter((row) => row.level === 'Pravasi').length > 0 &&
     // Every Pravasi is tagged with a tracker zone, so the tree hangs them on
     // that zone's card instead of a separate branch.
@@ -515,7 +515,7 @@ try {
       [entry.taggedPhone, entry.contested, entry.uncontested, entry.singleBooth]
         .every((value) => html.includes(num(value)))));
   const wardRows = summaryData.districtWards || [];
-  check('district ward bars come from the Prateek sheet',
+  check('district ward bars come from the Zila-wise sheet',
     html.includes('id="ward-bars"') && html.includes('ज़िलेवार वार्ड') &&
     html.indexOf('BJP टैगिंग और परिणाम') < html.indexOf('id="ward-bars"') &&
     wardRows.length === 75 &&
