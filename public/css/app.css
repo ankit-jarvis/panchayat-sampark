@@ -846,6 +846,10 @@ h3 {
   color: var(--or-ink);
 }
 
+.brand-line {
+  font-size: calc(1em - 10pt);
+}
+
 .dark .or {
   color: var(--story-accent);
 }
