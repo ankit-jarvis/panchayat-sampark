@@ -1,0 +1,9 @@
+node_modules
+.venv
+.git
+docs
+reports
+*.log
+Recording*.gif
+*.pdf
+*.xlsx
