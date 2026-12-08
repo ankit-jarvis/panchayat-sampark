@@ -142,16 +142,22 @@ export function createMap({ boot }) {
     ORANGE,
   );
   // Six zones: a deeper tint means a larger share of all appointments.
+  // Domain is the real min..max share so the six zones spread across distinct
+  // shades (a 0..max domain collapsed most zones into the same bucket).
   const ZONE_TINTS = [
-    'rgba(255, 98, 0, 0.22)',
-    'rgba(255, 98, 0, 0.34)',
-    'rgba(255, 98, 0, 0.46)',
-    'rgba(255, 98, 0, 0.58)',
-    'rgba(255, 98, 0, 0.7)',
+    'rgba(255, 98, 0, 0.20)',
+    'rgba(255, 98, 0, 0.36)',
+    'rgba(255, 98, 0, 0.52)',
+    'rgba(255, 98, 0, 0.68)',
+    'rgba(255, 98, 0, 0.84)',
   ];
   const zoneOpacityScale = () => {
-    const max = d3.max(cache.zones?.features || [], (f) => f.properties.share) || 1;
-    return d3.scaleQuantize().domain([0, max]).range([0.22, 0.34, 0.46, 0.58, 0.7]);
+    const shares = (cache.zones?.features || []).map((f) => Number(f.properties.share) || 0);
+    const min = shares.length ? Math.min(...shares) : 0;
+    const max = shares.length ? Math.max(...shares) : 1;
+    const span = max - min || 1;
+    // Pad slightly so the min/max zones don't sit on a boundary edge.
+    return d3.scaleQuantize().domain([min - span * 0.05, max + span * 0.05]).range([0.20, 0.36, 0.52, 0.68, 0.84]);
   };
   const pcScale = d3.scaleQuantile(
     (boot.pc || []).map((p) => p[2]),
@@ -722,12 +728,17 @@ export function createMap({ boot }) {
     if (mode === 'campaign') {
       title = 'नियुक्ति हिस्सेदारी · क्षेत्रवार';
       // zoneOpacityScale is a linear quantize scale, so its legend bands are
-      // equal slices of the domain. Calling quantiles() here would abort boot.
-      const max = d3.max(cache.zones?.features || [], (f) => f.properties.share) || 1;
-      const bounds = d3.range(ZONE_TINTS.length + 1).map((step) => (max * step) / ZONE_TINTS.length);
+      // equal slices of the real share domain. Calling quantiles() here would abort boot.
+      const shares = (cache.zones?.features || []).map((f) => Number(f.properties.share) || 0);
+      const min = shares.length ? Math.min(...shares) : 0;
+      const max = shares.length ? Math.max(...shares) : 1;
+      const span = max - min || 1;
+      const lo = min - span * 0.05;
+      const hi = max + span * 0.05;
+      const bounds = d3.range(ZONE_TINTS.length + 1).map((step) => lo + ((hi - lo) * step) / ZONE_TINTS.length);
       items = ZONE_TINTS.map((color, i) => [
         color,
-        `${Math.round(bounds[i])}–${Math.round(bounds[i + 1])}%`,
+        `${bounds[i].toFixed(1)}–${bounds[i + 1].toFixed(1)}%`,
       ]);
     } else if (mode === 'dt') {
       title = 'बूथ प्रति ज़िला';

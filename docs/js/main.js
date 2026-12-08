@@ -2,7 +2,7 @@
 // drill-down panel, village search and the density scatter.
 const boot = JSON.parse(document.getElementById('boot').textContent);
 // The village network is heavy; load it only when its section approaches.
-const { createMap } = await import(`./map.js?v=${encodeURIComponent(boot.v)}&ui=29`);
+const { createMap } = await import(`./map.js?v=${encodeURIComponent(boot.v)}&ui=30`);
 const nf = new Intl.NumberFormat('en-IN');
 const n = (value) => nf.format(Math.round(Number(value) || 0));
 const d = (value, digits = 1) => (Number.isFinite(Number(value)) ? Number(value).toFixed(digits) : '—');
