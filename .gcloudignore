@@ -1,0 +1,6 @@
+﻿#!include:.gitignore
+
+# Cloud Run source deploy uses .gcloudignore (or .gitignore if absent).
+# The app needs the prebuilt build/ directory at runtime, so do not exclude it.
+!build/
+!build/**
