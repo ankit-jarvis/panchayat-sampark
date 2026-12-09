@@ -397,9 +397,19 @@ try {
     html.includes(`<div class="big">${num(trackerSummary.total.personsAppointed)} <span class="big-sub">कुल ज़मीनी टीम`) &&
     html.includes(`<td>${num(trackerSummary.vidhanSabha.personsAppointed)}</td>`) &&
     html.includes(`${num(trackerSummary.zone.appointed)}</td>`) &&
-    html.includes(`${num(trackerSummary.cluster.target)}</td>`) &&
-    html.includes(`${num(trackerSummary.pravasi.target)}</td>`) &&
+    html.includes(`${num(trackerSummary.cluster.appointed)}</td>`) &&
+    html.includes(`${num(trackerSummary.pravasi.appointed)}/${num(trackerSummary.pravasi.target)}</td>`) &&
     !['2,121', '2,015', '1,209', '398/403'].some((stale) => html.includes(stale)));
+  check('tracker summary reconciles every appointment level',
+    trackerSummary.total.appointed ===
+      trackerSummary.zone.appointed + trackerSummary.cluster.appointed +
+      trackerSummary.pravasi.appointed + trackerSummary.vidhanSabha.appointed &&
+    trackerSummary.total.pending ===
+      trackerSummary.zone.pending + trackerSummary.cluster.pending +
+      trackerSummary.pravasi.pending + trackerSummary.vidhanSabha.pending &&
+    trackerSummary.total.personsAppointed ===
+      trackerSummary.zone.personsAppointed + trackerSummary.cluster.personsAppointed +
+      trackerSummary.pravasi.personsAppointed + trackerSummary.vidhanSabha.personsAppointed);
   check('team JSON covers all six zones and every Vidhan Sabha team',
     teamData.zoneOrder.length === 6 && teamData.totals.acs <= teamData.totals.acsTarget && teamData.totals.acsTarget === 403);
   check('team JSON carries forward hierarchy and cleans mobile numbers',
