@@ -1,8 +1,10 @@
-"""Materialise sheet 3 ('Team Appointment') of Data/Tracker.xlsx as JSON.
+"""Materialise the appointment sheets of Data/Tracker.xlsx as JSON.
 
-The source workbook is deliberately excluded from Git (and from GitHub Pages),
-so this script is a local maintenance tool: run it after the tracker changes and
-commit the generated public/team-appointments.json.
+'Team Appointment' drives the org tree; 'Lok Sabha Pravasi' supplies the
+cluster/pravasi statuses that live on a separate sheet. The source workbook is
+deliberately excluded from Git (and from GitHub Pages), so this script is a
+local maintenance tool: run it after the tracker changes and commit the
+generated public/team-appointments.json and public/tracker-summary.json.
 
 Only the Python standard library is used: XLSX is a ZIP of XML parts.
 """
@@ -97,22 +99,58 @@ def load_rows():
     return rows
 
 
-def build_summary(rows, totals):
-    """Derive the headline numbers from the full Team Appointment sheet.
+def load_lok_sabha_posts():
+    """Read the 20 cluster and 80 Lok Sabha Pravasi posts from their own sheet.
 
-    The workbook's Summary sheet uses COUNTIFS over $B$4:$B24, a range that was
-    never extended as the team grew past 1,200 rows. Its cached values are
-    therefore stale (e.g. 5/403 while the team sheet has 1,207 appointments).
-    Computing from the same rows that drive the map keeps every number in sync.
+    These were moved out of 'Team Appointment' but the workbook's Summary sheet
+    still counts them from 'Lok Sabha Pravasi'. Reading the same sheet keeps the
+    cluster/pravasi status (including the 3 pending seats) current.
+    """
+    strings, sheet_root = load_sheet("Lok Sabha Pravasi")
+    posts = []
+    for row in sheet_root.find("m:sheetData", NS):
+        number = int(row.attrib.get("r", 0))
+        if number < 3:
+            continue
+        cells = {}
+        for cell in row.findall("m:c", NS):
+            column, value = cell_value(cell, strings)
+            if value:
+                cells[column] = value
+        kind = cells.get("B", "")
+        if kind == "Lok Sabha Cluster Pravasi":
+            level = "Lok Sabha Cluster"
+        elif kind == "Lok Sabha Pravasi":
+            level = "Lok Sabha Pravasi"
+        else:
+            continue
+        posts.append({
+            "level": level,
+            "status": cells.get("K", ""),
+            "saral": cells.get("L", ""),
+        })
+    return posts
+
+
+def build_summary(rows, lok_sabha_posts):
+    """Derive the headline numbers from the full appointment sheets.
+
+    The workbook's Summary sheet uses COUNTIFS over short ranges ($B$4:$B24 and
+    $F$4:$F24) that were never extended as the team grew past 1,200 rows. Its
+    cached values are therefore stale (e.g. 0/20 clusters while the sheet has
+    all 20 appointed). Computing from the same rows that drive the map keeps
+    every number in sync, and the cluster/pravasi posts are read from their own
+    'Lok Sabha Pravasi' sheet because they no longer sit in 'Team Appointment'.
     """
     appointed = [row for row in rows if "appoint" in row["status"].lower()]
+    appointed_posts = [row for row in lok_sabha_posts if "appoint" in row["status"].lower()]
 
     def at(level, appointed_only=False):
         source = appointed if appointed_only else rows
         return [row for row in source if row["level"] == level]
 
     def saral_count(items):
-        return sum(1 for row in items if row.get("saral"))
+        return sum(1 for row in items if str(row.get("saral", "")).strip().lower() == "yes")
 
     def entry(target, posts, persons, saral):
         return {
@@ -124,9 +162,8 @@ def build_summary(rows, totals):
         }
 
     zone_rows = at("Zone", True)
-    cluster_rows = at("Lok Sabha Cluster Incharge", True)
-    pravasi_rows = at("Lok Sabha Pravasi", True)
-    vs_rows = at("Vidhan Sabha")
+    cluster_rows = [row for row in appointed_posts if row["level"] == "Lok Sabha Cluster"]
+    pravasi_rows = [row for row in appointed_posts if row["level"] == "Lok Sabha Pravasi"]
     vs_appointed = at("Vidhan Sabha", True)
 
     # A Vidhan Sabha team is counted once its संयोजक is appointed; the
@@ -148,10 +185,10 @@ def build_summary(rows, totals):
         + pravasi["appointed"]
         + vidhan_sabha["appointed"]
     )
-    # The Summary sheet's "Total Persons Appointed" counts only the four
-    # appointment levels above (6 + 0 + 0 + 1219 = 1225). Counting every
-    # Appointed row also picks up the Pradesh and Pravasi names that sit
-    # outside those targets, so keep the headline total level-wise.
+    # The headline total counts only the four appointment levels above
+    # (6 + 20 + 77 + 1219 = 1322). Counting every Appointed row would also
+    # pick up the Pradesh and zone Pravasi names that sit outside those
+    # targets, so keep the total level-wise.
     persons = (
         zone["personsAppointed"]
         + cluster["personsAppointed"]
@@ -177,6 +214,7 @@ def build_summary(rows, totals):
 
 def build():
     raw_rows = load_rows()
+    lok_sabha_posts = load_lok_sabha_posts()
     level = zone = zila = ac = ""
     rows = []
     zone_order = []
@@ -234,12 +272,15 @@ def build():
     TARGET.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"{TARGET.relative_to(ROOT)}: {len(rows)} rows, {totals['acs']} Vidhan Sabha teams")
 
-    summary = build_summary(rows, totals)
+    summary = build_summary(rows, lok_sabha_posts)
     SUMMARY_TARGET.write_text(
         json.dumps(summary, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
     )
     print(
         f"{SUMMARY_TARGET.relative_to(ROOT)}: "
+        f"{summary['zone']['appointed']}/{summary['zone']['target']} zones, "
+        f"{summary['cluster']['appointed']}/{summary['cluster']['target']} clusters, "
+        f"{summary['pravasi']['appointed']}/{summary['pravasi']['target']} pravasi, "
         f"{summary['vidhanSabha']['appointed']}/{summary['vidhanSabha']['target']} "
         f"Vidhan Sabha, {summary['total']['personsAppointed']} persons appointed"
     )

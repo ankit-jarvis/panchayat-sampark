@@ -163,7 +163,7 @@ team card and the six ज़ोन cards.
 - **3 villages** with failed geometry and **5,439 blank village names** are
   counted but not drawn/labelled.
 - **Tracker numbers** (8,91,658 elected representatives — 8,76,980 rural and
-  14,678 urban — plus 1,225 ground-team members from `Data/Tracker.xlsx`) appear
+  14,678 urban — plus 1,322 ground-team members from `Data/Tracker.xlsx`) appear
   on the cards; the November–January timeline is static narrative. The progress
   gauge is demo-only. The campaign choropleth uses real district link-coverage
   for colour and the demo progress only for fill intensity; it does not claim

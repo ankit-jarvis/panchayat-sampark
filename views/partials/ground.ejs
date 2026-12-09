@@ -9,8 +9,8 @@
       </thead>
       <tbody>
         <tr><td>प्रदेश · वरिष्ठ कार्यकर्ता</td><td><%= num(vm.trackerSummary.zone.appointed) %></td></tr>
-        <tr><td>लोकसभा क्लस्टर · 1 क्लस्टर × 1 प्रवासी, 4 लोकसभा</td><td><%= num(vm.trackerSummary.cluster.target) %></td></tr>
-        <tr><td>लोकसभा · हर लोकसभा में 1 प्रवासी</td><td><%= num(vm.trackerSummary.pravasi.target) %></td></tr>
+        <tr><td>लोकसभा क्लस्टर · 1 क्लस्टर × 1 प्रवासी, 4 लोकसभा</td><td><%= num(vm.trackerSummary.cluster.appointed) %></td></tr>
+        <tr><td>लोकसभा · हर लोकसभा में 1 प्रवासी</td><td><%= num(vm.trackerSummary.pravasi.appointed) %>/<%= num(vm.trackerSummary.pravasi.target) %></td></tr>
         <tr><td>विधानसभा · संयोजक + सह-संयोजक (<%= num(vm.trackerSummary.vidhanSabha.appointed) %>/<%= num(vm.trackerSummary.vidhanSabha.target) %>)</td><td><%= num(vm.trackerSummary.vidhanSabha.personsAppointed) %></td></tr>
       </tbody>
     </table>
