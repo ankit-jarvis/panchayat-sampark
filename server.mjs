@@ -3,6 +3,7 @@
 import express from 'express';
 import compression from 'compression';
 import crypto from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 
@@ -11,6 +12,20 @@ import { buildViewModel } from './lib/viewmodel.mjs';
 import { num, pct, decimal, place } from './lib/format.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
+
+// Minimal .env loader so `npm start` picks up local settings without an extra
+// dependency. Real environment variables always win over the file.
+function loadEnvFile(path) {
+  if (!existsSync(path)) return;
+  for (const line of readFileSync(path, 'utf8').split(/\r?\n/)) {
+    const match = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)?\s*$/);
+    if (!match || line.trim().startsWith('#')) continue;
+    const [, key, raw = ''] = match;
+    if (key in process.env) continue;
+    process.env[key] = raw.replace(/^(['"])(.*)\1$/, '$2');
+  }
+}
+loadEnvFile(join(ROOT, '.env'));
 
 // Session cookies are HMAC-signed; no server-side session store is needed.
 // Set SESSION_SECRET in production so sessions survive a restart.
@@ -233,9 +248,10 @@ if (isMain) {
     process.exit(1);
   }
   const port = Number(process.env.PORT) || 3000;
-  created.app.listen(port, () => {
+  const host = process.env.HOST || '0.0.0.0';
+  created.app.listen(port, host, () => {
     const { meta } = created.store;
-    console.log(`Panchayat Sampark → http://localhost:${port}`);
+    console.log(`Panchayat Sampark → http://localhost:${port} (bound to ${host})`);
     console.log(
       `403 AC · ${meta.totals.villages.toLocaleString('en-IN')} villages · ` +
         `${meta.totals.booths.toLocaleString('en-IN')} booths · build ${meta.builtAt}`,

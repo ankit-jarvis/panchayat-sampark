@@ -15,6 +15,8 @@
   const LABELS = { प्रदेश: 'टीम', प्रवासी: 'ज़ोन', ज़ोन: 'ज़िला', ज़िला: 'विधानसभा' };
   const LEVEL_TITLE = { Pradesh: 'प्रदेश', Zone: 'ज़ोन', Zila: 'ज़िला', 'Vidhan Sabha': 'विधानसभा' };
   const PRAVASI_TITLE = 'क्षेत्रीय प्रवासी';
+  const NATIONAL_TITLE = 'राष्ट्रीय टीम सदस्य';
+  const NATIONAL_LABEL = 'राष्ट्रीय';
 
   function buildTree(rows, zoneOrder) {
     const root = { t: 'उत्तर प्रदेश', l: 'प्रदेश', k: new Map(), p: [] };
@@ -28,9 +30,17 @@
     const zoneNode = (row) =>
       node(root, row.zone || PRAVASI_TITLE, row.zone ? 'ज़ोन' : 'प्रवासी');
 
+    // राष्ट्रीय टीम सदस्य is an advisory group above the zones, so give it its
+    // own Pradesh-level block instead of mixing it into the state team card.
+    const nationalNode = () => node(root, NATIONAL_TITLE, NATIONAL_LABEL);
+    const isNational = (row) =>
+      /राष्ट्रीय\s*टीम\s*सदस्य/.test(`${row.role || ''} ${row.designation || ''}`);
+
     for (const row of rows) {
       let target = root;
-      if (row.level === 'Zone' || row.level === 'Pravasi') {
+      if (row.level === 'Pradesh' && isNational(row)) {
+        target = nationalNode();
+      } else if (row.level === 'Zone' || row.level === 'Pravasi') {
         target = zoneNode(row);
       } else if (row.level === 'Vidhan Sabha') {
         target = node(node(zoneNode(row), row.zila, 'ज़िला'), row.ac, 'विधानसभा');
@@ -40,8 +50,11 @@
       target.p.push(row);
     }
 
-    // Keep the tracker's zone order.
-    const order = zoneOrder.length ? zoneOrder : [...root.k.keys()];
+    // Keep the tracker's zone order, with the national team before the zones.
+    const zoneKeys = zoneOrder.length
+      ? zoneOrder
+      : [...root.k.keys()].filter((key) => key !== NATIONAL_TITLE);
+    const order = [NATIONAL_TITLE, ...zoneKeys];
     const rank = (key) => {
       const at = order.indexOf(key);
       return at < 0 ? order.length : at;

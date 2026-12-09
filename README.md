@@ -10,15 +10,35 @@ AC/booth list. The map is D3; the prose is EJS.
 
 ```bash
 npm install        # also copies the D3 browser builds into public/vendor
+cp .env.example .env   # Windows PowerShell: Copy-Item .env.example .env
 npm run data       # Data/ → build/ (about a minute; rebuild only when Data/ changes)
 npm start          # http://localhost:3000
 ```
+
+Set a real `SESSION_SECRET` in `.env` before deploying. The server reads `.env`
+on boot, and real environment variables override the file.
 
 `npm run data` reads `Data/` and the root-level `vb_soi_up.GeoJSON`. The Amethi
 Panchayat summary in `Data/amethi-panchayat.json` is a normalized export of the
 supplied dashboard workbook; it is a district sample, not statewide Panchayat data.
 The server reads `build/` at boot, so a deploy only needs `build/` plus the app
 — not the raw GeoJSON sources.
+
+## Environment variables
+
+Copy `.env.example` to `.env` (ignored by Git) and adjust the values:
+
+| Variable | Required | Default | Purpose |
+| --- | --- | --- | --- |
+| `PORT` | No | `3000` | Port the Express server listens on. |
+| `HOST` | No | `0.0.0.0` | Bind address. Use `127.0.0.1` to restrict to localhost. |
+| `SESSION_SECRET` | Production | random per process | HMAC key for the signed login cookie. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Changing it logs every session out. |
+| `GITHUB_TOKEN` | Publish only | — | GitHub token with `repo` scope for `npm run publish`. |
+| `GITHUB_OWNER` | Publish only | — | GitHub username or organization that owns the Pages repo. |
+| `REPO_NAME` | Publish only | `panchayat-sampark` | Target repository name for `npm run publish`. |
+
+The first three are used by the app itself; the GitHub values are only read by
+`scripts/publish.mjs`. Never commit `.env` — it is already in `.gitignore`.
 
 ## Login
 
@@ -55,6 +75,7 @@ source **main / docs** (or deploy `docs/` with the official Pages action).
 | `npm run build:static` | Prerenders the EJS page and all API responses into `docs/` for GitHub Pages. |
 | `npm run check` | Validates `build/` (counts, areas, index ranges, chunk sizes, grid bounds, report rows). Non-zero exit on failure. |
 | `npm run smoke` | Boots the app on a random port and exercises every route the browser calls: page, `/healthz`, `/api/ac/:no`, `/api/search`, static geometry, gzip. |
+| `npm run publish` | Creates/updates the GitHub repo from `docs/` and enables Pages (`GITHUB_TOKEN` + `GITHUB_OWNER` required). |
 | `npm start` / `npm run dev` | Start the server / start it with `--watch`. |
 
 ## How the page is put together
@@ -123,6 +144,8 @@ focus flags, karyakarta/primary-member/voter counts, MLA and party in the
 assembly comparison rows, AC tooltips and the drill-down readout. All three
 are extracted by `scripts/build-panchayat-summaries.py` and travel in the
 compact `boot` payload, so the static build and the Express page stay in sync.
+The team tree keeps `राष्ट्रीय टीम सदस्य` in its own block between the प्रदेश
+team card and the six ज़ोन cards.
 
 ## Data caveats (shown in the UI, not hidden)
 
