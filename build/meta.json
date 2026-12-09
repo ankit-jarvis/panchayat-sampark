@@ -1,0 +1,187 @@
+{
+  "builtAt": "2026-12-09T09:38:44.182Z",
+  "version": 1,
+  "sources": {
+    "booths": {
+      "file": "Uttar Pradesh 2026 (AC_Booth & Village list).csv",
+      "bytes": 21543933,
+      "booths": 177516,
+      "columns": 7
+    },
+    "boothMeta": {
+      "file": "UP_Booth_Meta.csv",
+      "bytes": 29622184,
+      "booths": 177516,
+      "zilas": 98,
+      "mandals": 1918,
+      "shaktiKendras": 29830
+    },
+    "villages": {
+      "file": "UTTAR PRADESH_VILLAGES.geojson",
+      "bytes": 102345506,
+      "features": 101753,
+      "usable": 101653,
+      "withoutAcNumber": 100,
+      "blankNames": 5439
+    },
+    "assembly": {
+      "file": "UTTAR PRADESH_ASSEMBLY.geojson",
+      "features": 403
+    },
+    "parliament": {
+      "file": "UTTAR PRADESH_parliament.geojson",
+      "features": 80
+    },
+    "districts": {
+      "file": "UTTAR PRADESH_DISTRICTS.geojson",
+      "features": 75
+    },
+    "subdistricts": {
+      "file": "UTTAR PRADESH_SUBDISTRICTS.geojson",
+      "features": 310
+    },
+    "soiVillageBoundaries": {
+      "file": "vb_soi_up.GeoJSON",
+      "crs": "EPSG:7755",
+      "features": 107816,
+      "matchedFeatures": 94904
+    }
+  },
+  "totals": {
+    "acs": 403,
+    "pc": 80,
+    "districts": 75,
+    "subdistricts": 310,
+    "villages": 101653,
+    "rawVillages": 101753,
+    "unusableVillages": 100,
+    "gps": 55906,
+    "blocks": 827,
+    "villageDistricts": 75,
+    "booths": 177516,
+    "villageLabels": 49990,
+    "labelAcPairs": 70768
+  },
+  "match": {
+    "labelAcPairs": 70768,
+    "auto": 42017,
+    "review": 12419,
+    "unmatched": 16332,
+    "ambiguous": 2313,
+    "matchedBooths": 110438,
+    "totalBooths": 177516,
+    "boothCoveragePct": 62.2,
+    "labelCoveragePct": 76.9,
+    "villagesWithBooths": 52916
+  },
+  "election": {
+    "source": "template_gram_panchayat.xlsx",
+    "generatedAt": "2026-12-02T06:11:17Z",
+    "designations": {
+      "Pradhan": 58167,
+      "Pradhan Contested": 113013,
+      "Member": 538587
+    },
+    "blocks": 802,
+    "workbookBlocks": 826,
+    "gps": 51387,
+    "workbookGps": 56438,
+    "gpCoveragePct": 91.1
+  },
+  "org": {
+    "source": "UP_Booth_Meta.csv",
+    "zilas": 98,
+    "mandals": 1918,
+    "shaktiKendras": 29830,
+    "booths": 177516,
+    "unassignedBooths": 285
+  },
+  "indexWeights": [
+    {
+      "key": "boothsPerVillage",
+      "weight": 25,
+      "label": "बूथ प्रति गाँव"
+    },
+    {
+      "key": "boothsPerKm2",
+      "weight": 30,
+      "label": "बूथ प्रति वर्ग किमी"
+    },
+    {
+      "key": "coverage",
+      "weight": 20,
+      "label": "गाँव-बूथ लिंक कवरेज"
+    },
+    {
+      "key": "gpsPerKm2",
+      "weight": 15,
+      "label": "ग्राम पंचायत घनत्व"
+    },
+    {
+      "key": "boothsPerGp",
+      "weight": 10,
+      "label": "बूथ प्रति ग्राम पंचायत"
+    }
+  ],
+  "layers": {
+    "districts": {
+      "file": "/data/districts.topo.json",
+      "bytes": 91177,
+      "features": 75,
+      "simplifiedTo": "3%"
+    },
+    "parliament": {
+      "file": "/data/parliament.topo.json",
+      "bytes": 89654,
+      "features": 80,
+      "simplifiedTo": "3%"
+    },
+    "assembly": {
+      "file": "/data/assembly.topo.json",
+      "bytes": 253571,
+      "features": 403,
+      "simplifiedTo": "4%"
+    },
+    "subdistricts": {
+      "file": "/data/subdistricts.topo.json",
+      "bytes": 154032,
+      "features": 310,
+      "simplifiedTo": "2%"
+    },
+    "villages": {
+      "dir": "/data/ac",
+      "chunks": 400,
+      "bytes": 26343976,
+      "features": 101653
+    },
+    "networkBoundaries": {
+      "dir": "/data/village-networks",
+      "chunks": 830,
+      "bytes": 28447256,
+      "features": 94904,
+      "sourceFeatures": 107816,
+      "simplifiedTo": "12%",
+      "quantization": 1000000
+    },
+    "hq": {
+      "districts": 75,
+      "subdistricts": 312
+    }
+  },
+  "urbanAcs": [
+    {
+      "no": 213,
+      "name": "Sishamau"
+    },
+    {
+      "no": 389,
+      "name": "Varanasi South"
+    },
+    {
+      "no": 171,
+      "name": "Lucknow West"
+    }
+  ],
+  "blankVillageNames": 5439,
+  "villagesWithoutGp": 9352
+}

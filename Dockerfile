@@ -23,7 +23,10 @@ RUN if [ -f scripts/build-data.mjs ] && { [ -d Data ] || [ -f "vb_soi_up.GeoJSON
     fi
 
 # Verify the eight required JSON files exist in the final image.
-RUN node -e "const fs=require('fs');const req=['meta.json','acs.json','districts.json','pc.json','panchayat.json','labels.json','villages-index.json','village-network-index.json'];const miss=req.filter(f=>!fs.existsSync(require('path').join('build',f)));if(miss.length){console.error('Missing required build files: '+miss.join(', '));console.error('Run \"npm run data\" locally and redeploy with build/ included.');process.exit(1);}req.forEach(f=>{const s=fs.statSync(require('path').join('build',f)).size; if(!s){console.error('Empty build file: '+f); process.exit(1);} console.log('OK',f,s+'B');});console.log('All 8 required JSON files are present.');"
+# These are prebuilt by `npm run data` and must be present in the build context.
+# For Cloud Build triggers (repo source), build/ must be committed to git.
+# For local `gcloud run deploy --source .`, .gcloudignore must include build/.
+RUN node -e "const fs=require('fs');const path=require('path');const dir='build';const req=['meta.json','acs.json','districts.json','pc.json','panchayat.json','labels.json','villages-index.json','village-network-index.json'];if(!fs.existsSync(dir)){console.error('Missing build/ directory. Run \"npm run data\" locally, commit the generated build/ directory, then redeploy.');console.error('If using a Cloud Build trigger, build/ must be tracked in git (it must not be gitignored).');process.exit(1);}const miss=req.filter(f=>!fs.existsSync(path.join(dir,f)));if(miss.length){console.error('Missing required build files: '+miss.join(', '));console.error('Run \"npm run data\" locally, commit the generated build/ directory, then redeploy.');console.error('If using a Cloud Build trigger, build/ must be tracked in git (it must not be gitignored).');process.exit(1);}req.forEach(f=>{const s=fs.statSync(path.join(dir,f)).size; if(!s){console.error('Empty build file: '+f); process.exit(1);} console.log('OK',f,s+'B');});console.log('All 8 required JSON files are present.');"
 
 # Remove dev-only dependencies from the runtime image.
 RUN npm prune --omit=dev && npm cache clean --force
