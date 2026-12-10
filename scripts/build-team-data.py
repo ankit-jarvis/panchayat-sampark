@@ -106,7 +106,17 @@ def load_lok_sabha_posts():
     still counts them from 'Lok Sabha Pravasi'. Reading the same sheet keeps the
     cluster/pravasi status (including the 3 pending seats) current.
     """
-    strings, sheet_root = load_sheet("Lok Sabha Pravasi")
+    sheet_name = None
+    for name in ("Cluster & Lok Sabha Pravasi", "Lok Sabha Pravasi"):
+        try:
+            strings, sheet_root = load_sheet(name)
+            sheet_name = name
+            break
+        except StopIteration:
+            continue
+    else:
+        raise KeyError("Could not find Lok Sabha Pravasi sheet in tracker")
+
     posts = []
     for row in sheet_root.find("m:sheetData", NS):
         number = int(row.attrib.get("r", 0))
@@ -124,10 +134,18 @@ def load_lok_sabha_posts():
             level = "Lok Sabha Pravasi"
         else:
             continue
+        # New tracker layout ("Cluster & Lok Sabha Pravasi"): L=Status, M=Entered on SARAL.
+        # Older layout ("Lok Sabha Pravasi"): K=Status, L=Entered on SARAL.
+        if sheet_name == "Cluster & Lok Sabha Pravasi":
+            status = cells.get("L", "")
+            saral = cells.get("M", "")
+        else:
+            status = cells.get("K", "")
+            saral = cells.get("L", "")
         posts.append({
             "level": level,
-            "status": cells.get("K", ""),
-            "saral": cells.get("L", ""),
+            "status": status,
+            "saral": saral,
         })
     return posts
 
