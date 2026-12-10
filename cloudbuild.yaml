@@ -1,0 +1,57 @@
+﻿# Cloud Build config for auto-deploying Panchayat Sampark to Cloud Run.
+#
+# Typical flow:
+# 1) Update Data/Tracker.xlsx locally
+# 2) Run: npm run tracker && npm run build:static
+# 3) Commit and push the regenerated JSON/docs files to the deploy branch
+# 4) Cloud Build trigger deploys this commit to Cloud Run
+#
+# One-time trigger setup (adjust project/region/service/repo as needed):
+# gcloud builds triggers create github \
+#   --name="panchayat-sampark-deploy" \
+#   --repo-owner="jarvisconsulting" \
+#   --repo-name="state-dashboards" \
+#   --branch-pattern="^panchayat-sampark$" \
+#   --build-config="cloudbuild.yaml"
+#
+# Required substitutions (set in trigger or here):
+#   _SERVICE: Cloud Run service name
+#   _REGION:  Cloud Run / Artifact Registry region (e.g. asia-south1)
+#   _REPO:    Artifact Registry docker repo name
+
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -t
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_SERVICE}:$SHORT_SHA
+      - .
+
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_SERVICE}:$SHORT_SHA
+
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE}
+      - --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_SERVICE}:$SHORT_SHA
+      - --region=${_REGION}
+      - --platform=managed
+      - --port=8080
+      - --allow-unauthenticated
+      - --quiet
+
+images:
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_SERVICE}:$SHORT_SHA
+
+substitutions:
+  _SERVICE: panchayat-sampark
+  _REGION: asia-south1
+  _REPO: cloud-run-source-deploy
+
+options:
+  logging: CLOUD_LOGGING_ONLY
