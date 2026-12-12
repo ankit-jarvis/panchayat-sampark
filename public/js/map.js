@@ -120,6 +120,7 @@ export function createMap({ boot }) {
   const cache = {
     zones: null,
     pcAppointments: null,
+    appointmentsByLevel: null,
     chunks: new Map(),
     grid: null,
     subdistricts: null,
@@ -252,6 +253,23 @@ export function createMap({ boot }) {
         });
     }
     return pcAppointmentsPromise;
+  }
+
+  let appointmentsByLevelPromise = null;
+  function ensureAppointmentsByLevel() {
+    if (!appointmentsByLevelPromise) {
+      appointmentsByLevelPromise = d3
+        .json(`/appointments-by-level.json?v=${boot.v}&a=1`)
+        .then((data) => {
+          cache.appointmentsByLevel = data;
+          return data;
+        })
+        .catch((error) => {
+          console.error('Appointments by level failed', error);
+          return null;
+        });
+    }
+    return appointmentsByLevelPromise;
   }
 
   async function loadZones() {
@@ -491,28 +509,83 @@ export function createMap({ boot }) {
     if (!row) return defaultDesc;
     const neighbours = row.neighbours.length ? row.neighbours.join(', ') : 'none';
     return (
-      `PC ${row.no} ${row.name}: कुल ${fmt(cache.pcAppointments.total)} नियुक्तियों (प्रदेश/क्षेत्र/ज़िला स्तर सहित) का ${row.share}%, ` +
-      `${fmt(row.appointed)} नियुक्तियाँ। विधानसभा टीम कवरेज ${fmt(row.acAppointed)}/${fmt(row.acCount)} अर्थात ${row.coverage}%। ` +
-      `पड़ोसी विधानसभा क्रमांक ${neighbours}।`
+      `PC ${row.no} ${row.name}: ??? ${fmt(cache.pcAppointments.total)} ??????????? (??????/???????/????? ???? ????) ?? ${row.share}%, ` +
+      `${fmt(row.appointed)} ???????????? ???????? ???: ${fmt(row.acAppointed)}/${fmt(row.acCount)} ????? ${row.coverage}%? ` +
+      `?????? ???????? ?????? ${neighbours}?`
     );
+  }
+
+  function zoneAppointmentRow(name) {
+    const data = cache.appointmentsByLevel;
+    if (!data || !name) return null;
+    return (data.byZone || []).find((z) => z.zone === name) || null;
+  }
+
+  function districtAppointmentRow(name) {
+    const data = cache.appointmentsByLevel;
+    if (!data || !name) return null;
+    return (data.byDistrict || []).find((d) => d.district.toLowerCase() === String(name).toLowerCase()) || null;
   }
 
   function renderPcAppointments() {
     if (!pcViewEl) return;
+
+    // Campaign/zone level: show zone-wise appointment summary (All Appointments).
+    if (state.mode === 'campaign') {
+      const data = cache.appointmentsByLevel;
+      const zones = (data?.byZone || []);
+      const total = zones.reduce((s, z) => s + (z.appointed || 0), 0);
+      const zoneName = state.zoneName || null;
+      const row = zoneName ? zoneAppointmentRow(zoneName) : null;
+      pcViewEl.style.display = zones.length ? 'block' : 'none';
+      pcViewEl.setAttribute('aria-hidden', String(!zones.length));
+      if (!zones.length) return;
+      if (row) {
+        pcAppTitle.textContent = `??????? ? ${row.zone}`;
+        pcAppShare.textContent = `${fmt(row.appointed)}`;
+        pcAppCount.textContent = `??????? (??? ????????) ? ??? ${fmt(total)}`;
+        pcAppCoverage.textContent = `??? ????: ${fmt(row.total)}`;
+        pcAppNeighbours.textContent = '?????: All Appointments / Team Appointment';
+      } else {
+        pcAppTitle.textContent = '??? ??????????? (??????????)';
+        pcAppShare.textContent = `${fmt(total)}`;
+        pcAppCount.textContent = `??? ??????? (6 ???????)`;
+        const top = zones.slice().sort((a,b)=>b.appointed-a.appointed).map((z)=>`${z.zone} ${fmt(z.appointed)}`).join(' ? ');
+        pcAppCoverage.textContent = top;
+        pcAppNeighbours.textContent = '?????: All Appointments / Team Appointment';
+      }
+      return;
+    }
+
+    // Panchayat/district level: show district appointment summary.
+    if (state.mode === 'panchayat' || state.mode === 'dt') {
+      const row = districtAppointmentRow(state.district?.[0] || state.districtName);
+      const visible = Boolean(row);
+      pcViewEl.style.display = visible ? 'block' : 'none';
+      pcViewEl.setAttribute('aria-hidden', String(!visible));
+      if (!visible) return;
+      pcAppTitle.textContent = `???? ? ${row.district}`;
+      pcAppShare.textContent = `${fmt(row.appointed)}`;
+      pcAppCount.textContent = `??????? (??? ????????)`;
+      pcAppCoverage.textContent = `??? ????: ${fmt(row.total)}${row.zone ? ` ? ???????: ${row.zone}` : ''}`;
+      pcAppNeighbours.textContent = '?????: All Appointments / Team Appointment';
+      return;
+    }
+
     const row = pcAppointmentRow();
-    const visible = Boolean(row) && !['campaign', 'network', 'team'].includes(state.mode);
+    const visible = Boolean(row) && !['network', 'team'].includes(state.mode);
     pcViewEl.style.display = visible ? 'block' : 'none';
     pcViewEl.setAttribute('aria-hidden', String(!visible));
     if (!visible) return;
 
-    pcAppTitle.textContent = `PC ${row.no} · ${row.name}`;
+    pcAppTitle.textContent = `PC ${row.no} ? ${row.name}`;
     pcAppShare.textContent = `${row.share}%`;
-    pcAppCount.textContent = `${fmt(row.appointed)} नियुक्तियाँ · कुल ${fmt(cache.pcAppointments.total)} का हिस्सा`;
+    pcAppCount.textContent = `${fmt(row.appointed)} ??????????? ? ??? ${fmt(cache.pcAppointments.total)} ?? ??????`;
     pcAppCoverage.textContent =
-      `टीम कवरेज: ${fmt(row.acAppointed)}/${fmt(row.acCount)} विधानसभा · ${row.coverage}%`;
+      `??? ???: ${fmt(row.acAppointed)}/${fmt(row.acCount)} ???????? ? ${row.coverage}%`;
     pcAppNeighbours.textContent = row.neighbours.length
-      ? `पड़ोसी विधानसभा: ${row.neighbours.map((no) => `AC ${no}`).join(', ')}`
-      : 'पड़ोसी विधानसभा: —';
+      ? `?????? ????????: ${row.neighbours.map((no) => `AC ${no}`).join(', ')}`
+      : '?????? ????????: ?';
     if (state.mode === 'pc' && descEl) descEl.textContent = pcDescription();
   }
 
@@ -1011,6 +1084,7 @@ export function createMap({ boot }) {
 
     if (mode === 'sd') await ensureSubdistricts();
     if (mode === 'villages') await ensureGrid();
+    if (mode === 'campaign' || mode === 'panchayat' || mode === 'dt') ensureAppointmentsByLevel().then(renderPcAppointments);
 
     if (mode === 'campaign') drawZones();
     applyFills();
@@ -1156,6 +1230,8 @@ export function createMap({ boot }) {
     drawTierMarkers();
     renderStat(state.mode);
     renderPanchayatReadout();
+    renderPcAppointments();
+    if (state.mode === 'panchayat' || state.mode === 'dt') ensureAppointmentsByLevel().then(renderPcAppointments);
     onDistrictSelect(state.district ? districtAgg.get(state.district) : null);
 
     if (!state.district) {

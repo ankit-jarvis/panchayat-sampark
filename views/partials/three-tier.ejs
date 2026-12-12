@@ -5,6 +5,74 @@
 
     <%- include('tier-viz', { vm, vizKey: 'card' }) %>
 
+    <%
+      const da = (vm.panchayatSummaries && vm.panchayatSummaries.dataAnalytics) || {};
+      const daSections = da.sections || [];
+      const daTotal = da.total || {};
+      const daLevelLabel = { 'Zila Panchayat': 'जिला पंचायत', 'Kshetra Panchayat': 'क्षेत्र पंचायत', 'Gram Panchayat': 'ग्राम पंचायत' };
+      const daDesigLabel = {
+        'Adhyaksh': 'अध्यक्ष',
+        'Contested For Adhyaksh': 'अध्यक्ष (निर्वाचन लड़े)',
+        'Members': 'सदस्य',
+        'Contested Members': 'सदस्य (निर्वाचन लड़े)',
+        'Pramukh': 'प्रमुख',
+        'Pramukh Contested': 'प्रमुख (निर्वाचन लड़े)',
+        'Pradhan': 'प्रधान',
+        'Contested Pradhan': 'प्रधान (निर्वाचन लड़े)'
+      };
+    %>
+    <% if (daSections.length) { %>
+    <div class="da-block">
+      <h3 class="summary-title">डेटा एनालिटिक्स <span class="da-sub">(RLB)</span></h3>
+      <div class="summary-scroll">
+        <table class="summary-table da-table">
+          <thead>
+            <tr>
+              <th scope="col">स्तर / पद</th>
+              <th scope="col">कुल</th>
+              <th scope="col">फोन</th>
+              <th scope="col">कार्यकर्ता</th>
+              <th scope="col">प्राथमिक</th>
+              <th scope="col">दोनों</th>
+              <th scope="col">कोई एक</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% daSections.forEach((section) => { %>
+              <tr class="da-level-row">
+                <th scope="row" colspan="7"><%= daLevelLabel[section.level] || section.level %></th>
+              </tr>
+              <% section.rows.forEach((row) => { %>
+              <tr>
+                <td class="da-desig"><%= daDesigLabel[row.designation] || row.designation %></td>
+                <td><%= num(row.count) %></td>
+                <td><%= num(row.phone) %></td>
+                <td><%= num(row.karyakarta) %></td>
+                <td><%= num(row.primary) %></td>
+                <td><%= num(row.both) %></td>
+                <td><%= num(row.either) %></td>
+              </tr>
+              <% }) %>
+            <% }) %>
+          </tbody>
+          <% if (daTotal.count) { %>
+          <tfoot>
+            <tr class="da-total-row">
+              <th scope="row">कुल</th>
+              <td><%= num(daTotal.count) %></td>
+              <td><%= num(daTotal.phone) %></td>
+              <td><%= num(daTotal.karyakarta) %></td>
+              <td><%= num(daTotal.primary) %></td>
+              <td><%= num(daTotal.both) %></td>
+              <td><%= num(daTotal.either) %></td>
+            </tr>
+          </tfoot>
+          <% } %>
+        </table>
+      </div>
+    </div>
+    <% } %>
+
     <div class="district-pick">
       <label for="district-select">ज़िला चुनें</label>
       <select id="district-select" data-district-select>

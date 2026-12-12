@@ -2655,6 +2655,27 @@ input::placeholder,
   border-bottom: 0;
 }
 
+/* Data Analytics (three-tier panel) */
+.da-block { margin-top: 18px; }
+.da-block .summary-title { margin-top: 10px; }
+.da-sub { font-size: 12px; font-weight: 600; color: var(--muted); }
+.da-table { min-width: 640px; font-size: 13px; }
+.da-table td.da-desig { text-align: left; font-weight: 600; white-space: normal; min-width: 160px; }
+.da-table tr.da-level-row th {
+  text-align: left;
+  color: var(--or-ink);
+  font-size: 13px;
+  padding-top: 12px;
+  border-bottom: 1px solid var(--line-ui);
+  background: var(--cream);
+}
+.da-table tfoot th, .da-table tfoot td {
+  font-weight: 800;
+  color: var(--or-ink);
+  border-top: 2px solid var(--or-ink);
+  border-bottom: 0;
+}
+
 /* Visual summaries: charts carry the story; the original workbook tables stay
    one <details> away for anyone who needs the exact numbers. */
 .summary-visual {

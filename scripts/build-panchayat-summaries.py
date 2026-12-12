@@ -133,6 +133,7 @@ def load_sheets():
             if name not in {
                 "Data Summary",
                 "Data Matching Summary",
+                "Data Analytics",
                 "Zila_wise_Panchayat_Summary",
                 "Panchayat - Data Summary",
                 "Prateek",
@@ -162,6 +163,55 @@ def build_matching(rows):
     for _, field in MATCHING_FIELDS:
         totals[field] = sum(entry[field] for entry in entries)
     return entries, totals
+
+
+def build_data_analytics(rows):
+    """Parse 'Data Analytics' sheet: per-designation RLB counts and outreach coverage."""
+    sections = []
+    current_level = None
+    current_type = None
+    total = None
+    for row_no in sorted(rows.keys()):
+        cells = rows[row_no]
+        data_type = (cells.get("A") or "").strip()
+        level = (cells.get("B") or "").strip()
+        designation = (cells.get("C") or "").strip()
+        if not designation and not data_type:
+            continue
+        # skip header row
+        if data_type.lower() == "data type" or designation.lower() == "designation":
+            continue
+        if data_type and data_type.lower() == "total":
+            total = {
+                "count": number(cells.get("D")),
+                "phone": number(cells.get("E")),
+                "karyakarta": number(cells.get("F")),
+                "primary": number(cells.get("G")),
+                "both": number(cells.get("H")),
+                "either": number(cells.get("I")),
+            }
+            continue
+        if data_type:
+            current_type = data_type
+        if level:
+            current_level = level
+        if not designation or not current_level:
+            continue
+        # find or create section for this level
+        section = next((s for s in sections if s["level"] == current_level), None)
+        if section is None:
+            section = {"type": current_type or "", "level": current_level, "rows": []}
+            sections.append(section)
+        section["rows"].append({
+            "designation": designation,
+            "count": number(cells.get("D")),
+            "phone": number(cells.get("E")),
+            "karyakarta": number(cells.get("F")),
+            "primary": number(cells.get("G")),
+            "both": number(cells.get("H")),
+            "either": number(cells.get("I")),
+        })
+    return {"sections": sections, "total": total or {}}
 
 
 def build_three_tier(rows):
@@ -610,6 +660,7 @@ def build():
     sheets = load_sheets()
     overview = build_overview(sheets["Data Summary"])
     matching, matching_totals = build_matching(sheets["Data Matching Summary"])
+    data_analytics = build_data_analytics(sheets["Data Analytics"])
     three_tier = build_three_tier(sheets["Zila_wise_Panchayat_Summary"])
     bjp = build_bjp(sheets["Panchayat - Data Summary"])
     district_wards = build_district_wards(sheets["Zila_wise_Panchayat_Summary"])
@@ -621,6 +672,7 @@ def build():
         "overview": overview,
         "districts": district_tracker,
         "threeTier": three_tier,
+        "dataAnalytics": data_analytics,
         "dataMatching": matching,
         "dataMatchingTotals": matching_totals,
         "bjp": bjp,
