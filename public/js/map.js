@@ -509,9 +509,9 @@ export function createMap({ boot }) {
     if (!row) return defaultDesc;
     const neighbours = row.neighbours.length ? row.neighbours.join(', ') : 'none';
     return (
-      `PC ${row.no} ${row.name}: ??? ${fmt(cache.pcAppointments.total)} ??????????? (??????/???????/????? ???? ????) ?? ${row.share}%, ` +
-      `${fmt(row.appointed)} ???????????? ???????? ???: ${fmt(row.acAppointed)}/${fmt(row.acCount)} ????? ${row.coverage}%? ` +
-      `?????? ???????? ?????? ${neighbours}?`
+      `PC ${row.no} ${row.name}: कुल ${fmt(cache.pcAppointments.total)} नियुक्तियों (प्रदेश/क्षेत्र/ज़िला स्तर सहित) का ${row.share}%, ` +
+      `${fmt(row.appointed)} नियुक्तियाँ। विधानसभा कवर: ${fmt(row.acAppointed)}/${fmt(row.acCount)} सीटें ${row.coverage}%। ` +
+      `पड़ोसी विधानसभा संख्या ${neighbours}।`
     );
   }
 
@@ -541,18 +541,18 @@ export function createMap({ boot }) {
       pcViewEl.setAttribute('aria-hidden', String(!zones.length));
       if (!zones.length) return;
       if (row) {
-        pcAppTitle.textContent = `??????? ? ${row.zone}`;
+        pcAppTitle.textContent = `क्षेत्र · ${row.zone}`;
         pcAppShare.textContent = `${fmt(row.appointed)}`;
-        pcAppCount.textContent = `??????? (??? ????????) ? ??? ${fmt(total)}`;
-        pcAppCoverage.textContent = `??? ????: ${fmt(row.total)}`;
-        pcAppNeighbours.textContent = '?????: All Appointments / Team Appointment';
+        pcAppCount.textContent = `नियुक्त (टीम नियुक्ति) · कुल ${fmt(total)}`;
+        pcAppCoverage.textContent = `नाम दर्ज: ${fmt(row.total)}`;
+        pcAppNeighbours.textContent = 'स्रोत: All Appointments / Team Appointment';
       } else {
-        pcAppTitle.textContent = '??? ??????????? (??????????)';
+        pcAppTitle.textContent = 'सभी नियुक्तियाँ (क्षेत्रवार)';
         pcAppShare.textContent = `${fmt(total)}`;
-        pcAppCount.textContent = `??? ??????? (6 ???????)`;
-        const top = zones.slice().sort((a,b)=>b.appointed-a.appointed).map((z)=>`${z.zone} ${fmt(z.appointed)}`).join(' ? ');
+        pcAppCount.textContent = `कुल नियुक्त (6 क्षेत्र)`;
+        const top = zones.slice().sort((a,b)=>b.appointed-a.appointed).map((z)=>`${z.zone} ${fmt(z.appointed)}`).join(' · ');
         pcAppCoverage.textContent = top;
-        pcAppNeighbours.textContent = '?????: All Appointments / Team Appointment';
+        pcAppNeighbours.textContent = 'स्रोत: All Appointments / Team Appointment';
       }
       return;
     }
@@ -564,11 +564,11 @@ export function createMap({ boot }) {
       pcViewEl.style.display = visible ? 'block' : 'none';
       pcViewEl.setAttribute('aria-hidden', String(!visible));
       if (!visible) return;
-      pcAppTitle.textContent = `???? ? ${row.district}`;
+      pcAppTitle.textContent = `जिला · ${row.district}`;
       pcAppShare.textContent = `${fmt(row.appointed)}`;
-      pcAppCount.textContent = `??????? (??? ????????)`;
-      pcAppCoverage.textContent = `??? ????: ${fmt(row.total)}${row.zone ? ` ? ???????: ${row.zone}` : ''}`;
-      pcAppNeighbours.textContent = '?????: All Appointments / Team Appointment';
+      pcAppCount.textContent = `नियुक्त (टीम नियुक्ति)`;
+      pcAppCoverage.textContent = `नाम दर्ज: ${fmt(row.total)}${row.zone ? ` · क्षेत्र: ${row.zone}` : ''}`;
+      pcAppNeighbours.textContent = 'स्रोत: All Appointments / Team Appointment';
       return;
     }
 
@@ -580,12 +580,12 @@ export function createMap({ boot }) {
 
     pcAppTitle.textContent = `PC ${row.no} ? ${row.name}`;
     pcAppShare.textContent = `${row.share}%`;
-    pcAppCount.textContent = `${fmt(row.appointed)} ??????????? ? ??? ${fmt(cache.pcAppointments.total)} ?? ??????`;
+    pcAppCount.textContent = `${fmt(row.appointed)} नियुक्तियाँ · कुल ${fmt(cache.pcAppointments.total)} का हिस्सा`;
     pcAppCoverage.textContent =
-      `??? ???: ${fmt(row.acAppointed)}/${fmt(row.acCount)} ???????? ? ${row.coverage}%`;
+      `टीम कवरेज: ${fmt(row.acAppointed)}/${fmt(row.acCount)} विधानसभा · ${row.coverage}%`;
     pcAppNeighbours.textContent = row.neighbours.length
-      ? `?????? ????????: ${row.neighbours.map((no) => `AC ${no}`).join(', ')}`
-      : '?????? ????????: ?';
+      ? `पड़ोसी विधानसभा: ${row.neighbours.map((no) => `AC ${no}`).join(', ')}`
+      : 'पड़ोसी विधानसभा: —';
     if (state.mode === 'pc' && descEl) descEl.textContent = pcDescription();
   }
 
