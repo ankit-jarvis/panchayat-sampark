@@ -40,6 +40,40 @@ Copy `.env.example` to `.env` (ignored by Git) and adjust the values:
 The first three are used by the app itself; the GitHub values are only read by
 `scripts/publish.mjs`. Never commit `.env` — it is already in `.gitignore`.
 
+## Docker & Cloud Run
+
+Cloud Run serves the Express/EJS page; GitHub Pages serves the `docs/` snapshot.
+The `Dockerfile` is multi-stage, runs as the unprivileged `node` user, and uses
+the committed `build/` snapshot rather than the raw `Data/` folder:
+
+```bash
+npm run data             # refresh build/ (including build/booth-grades.json)
+npm run verify:runtime   # same pre-flight check the image build runs
+docker build -t panchayat-sampark .
+docker run --rm -p 8080:8080 -e SESSION_SECRET=... panchayat-sampark
+# open http://localhost:8080
+```
+
+The image deliberately does not copy `Data/` or `docs/`. When the raw parliament
+GeoJSON is absent, `build/pc.json` supplies the names for all 80 Lok Sabha seats;
+`build/booth-grades.json` supplies the A/B/C/D booth counts. This keeps the
+Cloud Run page feature-complete without shipping hundreds of megabytes of source
+data.
+
+`cloudbuild.yaml` builds, pushes and deploys `panchayat-sampark` to Cloud Run
+(1 vCPU / 1 GiB, scale-to-zero, `/healthz` startup probe). Production sessions
+need a shared `SESSION_SECRET`; create it once in Secret Manager and attach it:
+
+```bash
+printf '%s' "$(openssl rand -hex 32)" | \
+  gcloud secrets create panchayat-sampark-session-secret --data-file=-
+gcloud run services update panchayat-sampark --region=asia-south1 \
+  --update-secrets=SESSION_SECRET=panchayat-sampark-session-secret:latest
+```
+
+Without it the server still starts, but each instance signs its cookie with a
+different random key, so logins do not survive a restart or scale-out.
+
 ## Login
 
 Both deployments use the demo credentials **`admin` / `admin123`**:
@@ -71,7 +105,9 @@ source **main / docs** (or deploy `docs/` with the official Pages action).
 
 | Script | What it does |
 | --- | --- |
-| `npm run data` | Parses booth and village sources, emits per-AC TopoJSON, per-block SOI village-boundary TopoJSON, simplified state layers, a 0.05° village grid, and reports. |
+| `npm run data` | Parses booth and village sources, emits per-AC TopoJSON, per-block SOI village-boundary TopoJSON, simplified state layers, a 0.05° village grid, the compact `build/booth-grades.json`, and reports. |
+| `npm run runtime-data` | Rebuilds only `build/booth-grades.json` from the large booth-analysis source (already included in `npm run data`). |
+| `npm run verify:runtime` | Checks the files the container reads at boot, including the analytics assets and booth-grade snapshot. The Docker build runs this too. |
 | `npm run build:static` | Prerenders the EJS page and all API responses into `docs/` for GitHub Pages. |
 | `npm run check` | Validates `build/` (counts, areas, index ranges, chunk sizes, grid bounds, report rows). Non-zero exit on failure. |
 | `npm run smoke` | Boots the app on a random port and exercises every route the browser calls: page, `/healthz`, `/api/ac/:no`, `/api/search`, static geometry, gzip. |

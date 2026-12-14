@@ -29,6 +29,7 @@ const meta = read(join(BUILD, 'meta.json'));
 const acs = read(join(BUILD, 'acs.json'));
 const districts = read(join(BUILD, 'districts.json'));
 const pc = read(join(BUILD, 'pc.json'));
+const boothGrades = read(join(BUILD, 'booth-grades.json'));
 const panchayat = read(join(BUILD, 'panchayat.json'));
 const labels = read(join(BUILD, 'labels.json'));
 const villageIndex = read(join(BUILD, 'villages-index.json'));
@@ -45,6 +46,21 @@ check(
 );
 check('booth total is 177,516', meta.totals.booths === 177516, String(meta.totals.booths));
 check('80 parliament constituencies', pc.length === 80, String(pc.length));
+const gradeRows = Object.values(boothGrades.byAc || {});
+check(
+  'booth-grade snapshot covers every AC',
+  gradeRows.length === acs.length,
+  `${gradeRows.length} vs ${acs.length}`,
+);
+check(
+  'booth-grade snapshot covers every booth',
+  gradeRows.reduce((sum, row) => sum + row.total, 0) === meta.totals.booths,
+  `${gradeRows.reduce((sum, row) => sum + row.total, 0)} vs ${meta.totals.booths}`,
+);
+check(
+  'booth-grade bucket totals add up',
+  gradeRows.every((row) => row.A + row.B + row.C + row.D === row.total),
+);
 check('75 districts', districts.length === 75, String(districts.length));
 check(
   'village polygons loaded',

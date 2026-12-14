@@ -506,6 +506,36 @@ try {
     html.includes('class="heatmap"') &&
     html.includes('class="feedback-grid summary-visual"') &&
     html.includes('class="summary-details"'));
+  // Data Analytics (RLB): 100 glyphs per headline metric + 100 share glyphs,
+  // drawn by CSS and only revealed on scroll (the table stays in <details>).
+  const daTotal = summaryData.dataAnalytics?.total || {};
+  const daOnGlyphs = ['phone', 'either'].reduce(
+    (sum, key) => sum + (daTotal.count ? Math.round((Number(daTotal[key]) / Number(daTotal.count)) * 100) : 0),
+    0,
+  );
+  check('data analytics is chart-first and draws in on scroll',
+    html.includes('id="data-analytics"') &&
+    (html.match(/class="da-icon/g) || []).length === 300 &&
+    (html.match(/class="da-icon on/g) || []).length === daOnGlyphs &&
+    ['da-picto-grid', 'da-stack-bar', 'da-bars', 'data-viz'].every((token) => html.includes(token)) &&
+    html.includes('viz-reveal.js'));
+  // Cloud Run ships build/ but not Data/, so these compact artefacts must stay
+  // in sync with the raw sources used by the local server.
+  const compactGrades = JSON.parse(
+    readFileSync(new URL('../build/booth-grades.json', import.meta.url), 'utf8'),
+  );
+  const compactGradeRows = Object.entries(compactGrades.byAc || {});
+  check('compact booth grades match the live server counts',
+    compactGradeRows.length === store.boothGrades.byAc.size &&
+    compactGradeRows.every(([ac, row]) => {
+      const live = store.boothGrades.byAc.get(Number(ac));
+      return live && ['A', 'B', 'C', 'D', 'total'].every((key) => live[key] === row[key]);
+    }));
+  check('build/pc.json carries all 80 parliament names for the Data-free runtime',
+    (() => {
+      const rows = JSON.parse(readFileSync(new URL('../build/pc.json', import.meta.url), 'utf8'));
+      return rows.length === 80 && rows.every((row) => row.no && row.name);
+    })());
   // The at-a-glance KPI group precedes the data-matching group; scope the
   // assertion to the latter so both tracker sections can coexist.
   const matchingStart = html.indexOf('aria-label="डेटा मिलान की मुख्य संख्याएँ"');

@@ -1,4 +1,4 @@
-﻿node_modules
+node_modules
 .venv
 .git
 .kilo
@@ -10,17 +10,19 @@ npm-debug.log*
 .DS_Store
 docs
 reports
+static-extras
+scripts/__pycache__
 build-log.txt
 *.gif
 *.pdf
 *.xlsx
-?????? ?????? ? ??? ??????_files
-????? ?????? ?????? ?????? ? Scrollytelling demo.html
-?????? ?????? ? ??? ??????.html
 
-# Raw source data is very large; the image should use prebuilt build/ instead.
-# Keep Data/ and vb_soi_up.GeoJSON out of the Docker build context by default.
-# If you intentionally want to regenerate data inside Docker, remove these two
-# lines and ensure the files are available in the build context.
+# Local page exports / scraped asset folders (not part of the app).
+*_files
+*Scrollytelling demo.html
+
+# Raw source data is very large; the image uses the committed build/ snapshot.
+# build/booth-grades.json is the compact runtime replacement for the 437 MB
+# booth-analysis JSON and must stay in the context.
 Data/
 vb_soi_up.GeoJSON

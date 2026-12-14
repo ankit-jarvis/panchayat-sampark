@@ -1,4 +1,4 @@
-﻿# Cloud Build config for auto-deploying Panchayat Sampark to Cloud Run.
+# Cloud Build config for auto-deploying Panchayat Sampark to Cloud Run.
 #
 # Typical flow:
 # 1) Update Data/Tracker.xlsx locally
@@ -18,6 +18,19 @@
 #   _SERVICE: Cloud Run service name
 #   _REGION:  Cloud Run / Artifact Registry region (e.g. asia-south1)
 #   _REPO:    Artifact Registry docker repo name
+#
+# Production sessions:
+#   The image works without SESSION_SECRET, but each instance then signs cookies
+#   with its own random key, so sessions break on scale-out or restart. Create a
+#   Secret Manager secret once and attach it after the first deploy:
+#
+#     printf '%s' "$(openssl rand -hex 32)" | \
+#       gcloud secrets create panchayat-sampark-session-secret --data-file=-
+#     gcloud run services update panchayat-sampark --region=asia-south1 \
+#       --update-secrets=SESSION_SECRET=panchayat-sampark-session-secret:latest
+#
+#   Or add this to the deploy args below once the secret exists:
+#     - --set-secrets=SESSION_SECRET=panchayat-sampark-session-secret:latest
 
 steps:
   - name: gcr.io/cloud-builders/docker
@@ -43,6 +56,15 @@ steps:
       - --platform=managed
       - --port=8080
       - --allow-unauthenticated
+      - --set-env-vars=NODE_ENV=production
+      - --cpu=1
+      - --memory=1Gi
+      - --concurrency=80
+      - --min-instances=0
+      - --max-instances=10
+      - --timeout=300
+      - '--startup-probe=httpGet.path=/healthz,httpGet.port=8080,initialDelaySeconds=10,timeoutSeconds=3,periodSeconds=10,failureThreshold=3'
+      - --labels=app=panchayat-sampark,managed-by=cloud-build
       - --quiet
 
 images:

@@ -1,40 +1,62 @@
-﻿FROM node:20-slim
+# syntax=docker/dockerfile:1.7
+# ---------------------------------------------------------------------------
+# Build stage: install once, recreate vendor assets, and validate the committed
+# build/ snapshot. Raw Data/ is intentionally absent from the Cloud Run build
+# context (it is hundreds of MB); build/ is the runtime source of truth.
+# ---------------------------------------------------------------------------
+FROM node:24-bookworm-slim AS build
 WORKDIR /app
+ENV NODE_ENV=development
 
-# Install dependencies. Skip postinstall here because scripts/ is copied next;
-# we run the vendor step explicitly after the full source is in place.
 COPY package.json package-lock.json ./
-RUN npm ci --ignore-scripts
+RUN npm ci --ignore-scripts && npm cache clean --force
 
-# Copy the application (including prebuilt build/ when present in the build context).
 COPY . .
 
 # Recreate the browser vendor files (normally done by postinstall).
 RUN node scripts/vendor.mjs
 
-# Generate dataset during image build (before app startup).
-# - If raw Data/ sources are in the build context, regenerate build/.
-# - If raw sources are omitted (recommended), use the prebuilt build/ that was copied in.
-RUN if [ -f scripts/build-data.mjs ] && { [ -d Data ] || [ -f "vb_soi_up.GeoJSON" ]; }; then \
-      echo "Raw data detected; running npm run data..."; \
+# Optional: regenerate build/ only when raw sources were explicitly included.
+RUN if [ -f scripts/build-data.mjs ] && [ -d Data ]; then \
+      echo "Raw Data/ detected; regenerating build/..."; \
       npm run data; \
     else \
-      echo "No raw Data/ in context; using prebuilt build/ artifacts (expected for Cloud Run deploy)."; \
+      echo "No raw Data/ in context; using the committed build/ snapshot."; \
     fi
 
-# Verify the eight required JSON files exist in the final image.
-# These are prebuilt by `npm run data` and must be present in the build context.
-# For Cloud Build triggers (repo source), build/ must be committed to git.
-# For local `gcloud run deploy --source .`, .gcloudignore must include build/.
-RUN node -e "const fs=require('fs');const path=require('path');const dir='build';const req=['meta.json','acs.json','districts.json','pc.json','panchayat.json','labels.json','villages-index.json','village-network-index.json'];if(!fs.existsSync(dir)){console.error('Missing build/ directory. Run \"npm run data\" locally, commit the generated build/ directory, then redeploy.');console.error('If using a Cloud Build trigger, build/ must be tracked in git (it must not be gitignored).');process.exit(1);}const miss=req.filter(f=>!fs.existsSync(path.join(dir,f)));if(miss.length){console.error('Missing required build files: '+miss.join(', '));console.error('Run \"npm run data\" locally, commit the generated build/ directory, then redeploy.');console.error('If using a Cloud Build trigger, build/ must be tracked in git (it must not be gitignored).');process.exit(1);}req.forEach(f=>{const s=fs.statSync(path.join(dir,f)).size; if(!s){console.error('Empty build file: '+f); process.exit(1);} console.log('OK',f,s+'B');});console.log('All 8 required JSON files are present.');"
+# Fail early if the server, build/ snapshot, analytics assets, or compact booth
+# grades are missing. This is the same check developers can run locally.
+RUN npm run verify:runtime
 
-# Remove dev-only dependencies from the runtime image.
+# Keep only production dependencies in the runtime layer.
 RUN npm prune --omit=dev && npm cache clean --force
 
-ENV NODE_ENV=production
-ENV HOST=0.0.0.0
-ENV PORT=8080
+# ---------------------------------------------------------------------------
+# Runtime stage: minimal files, unprivileged user, health endpoint.
+# `lib/store.mjs` imports scripts/lib/match.mjs, so that helper ships too.
+# ---------------------------------------------------------------------------
+FROM node:24-bookworm-slim AS runtime
+WORKDIR /app
+
+ENV NODE_ENV=production \
+    HOST=0.0.0.0 \
+    PORT=8080
+
+COPY --from=build /app/package.json /app/package-lock.json ./
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/server.mjs ./
+COPY --from=build /app/lib ./lib
+COPY --from=build /app/scripts/lib ./scripts/lib
+COPY --from=build /app/views ./views
+COPY --from=build /app/public ./public
+COPY --from=build /app/build ./build
+
+# The official Node image includes an unprivileged `node` user (uid 1000).
+USER node
 EXPOSE 8080
 
-# Start the server (dataset files must already exist in build/).
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 8080) + '/healthz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+
+# build/ must already be present; the server reads it once on boot.
 CMD ["node", "server.mjs"]

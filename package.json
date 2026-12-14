@@ -7,7 +7,9 @@
   "scripts": {
     "start": "node server.mjs",
     "dev": "node --watch server.mjs",
-    "data": "node scripts/build-data.mjs",
+    "data": "node scripts/build-data.mjs && node scripts/build-runtime-data.mjs",
+    "runtime-data": "node scripts/build-runtime-data.mjs",
+    "verify:runtime": "node scripts/verify-runtime.mjs",
     "zones": "node scripts/build-zones.mjs",
     "pcs": "node scripts/build-pc-appointments.mjs",
     "panchayat": "python scripts/build-panchayat-summaries.py",
