@@ -2655,10 +2655,325 @@ input::placeholder,
   border-bottom: 0;
 }
 
-/* Data Analytics (three-tier panel) */
-.da-block { margin-top: 18px; }
+/* ------------------------------------------------ Data Analytics (RLB) */
+/* The block is chart-first: a 100-glyph pictogram for the headline reach,
+   a composition strip, and one bar chart per tier. The exact workbook table
+   stays one <details> away. public/js/viz-reveal.js adds .is-armed and then
+   .is-live as each panel scrolls in, so the charts draw themselves; without
+   JS (or with reduced motion) every chart is simply already drawn. */
+.da-block { margin-top: 22px; }
 .da-block .summary-title { margin-top: 10px; }
-.da-sub { font-size: 12px; font-weight: 600; color: var(--muted); }
+.da-sub { font-size: 12px; font-weight: 600; color: var(--mute); }
+.da-lede {
+  max-width: 70ch;
+  margin: 0 0 2px;
+  font-size: 13px;
+  color: var(--mute);
+}
+.da-kpis { margin: 12px 0 16px; }
+.da-kpis .summary-kpi { min-width: 160px; }
+.da-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+.da-figure,
+.da-stack-block,
+.da-level {
+  margin: 0;
+  padding: 14px 16px 16px;
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid rgba(18, 18, 18, 0.16);
+}
+
+/* The three-tier card is not always full width: on some viewports it sits in a
+   narrow column (~300px). Size the charts against the card itself, not the
+   viewport, so glyphs never collapse into 3px specks. */
+.da-figure,
+.da-level { container-type: inline-size; }
+
+.da-figcap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 14px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(18, 18, 18, 0.16);
+}
+
+.da-figcap-title {
+  font: 700 14px/1.2 Poppins, sans-serif;
+  color: var(--ink);
+}
+
+.da-scale { font-size: 11px; color: var(--mute); }
+
+.da-picto-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  padding: 10px 0;
+}
+
+.da-picto-row + .da-picto-row { border-top: 1px dashed rgba(18, 18, 18, 0.16); }
+
+.da-picto-copy { display: flex; flex-direction: column; gap: 2px; }
+
+.da-picto-value {
+  font: 800 28px/1 Poppins, sans-serif;
+  color: var(--or-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.da-picto-value span { font-size: 15px; }
+.da-picto-name { font-size: 12px; font-weight: 700; color: var(--ink); }
+.da-picto-count { font-size: 11px; color: var(--mute); }
+.da-picto-row.is-net .da-picto-value { color: #146c43; }
+
+.da-picto-grid {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 4px;
+  min-width: 0;
+}
+
+.da-icon {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  fill: rgba(18, 18, 18, 0.16);
+}
+
+.da-icon.on { fill: var(--or); }
+.da-picto-row.is-net .da-icon.on { fill: var(--green); }
+.da-icon.share-zila { fill: #7a3208; }
+.da-icon.share-kshetra { fill: #c2410c; }
+.da-icon.share-gram { fill: var(--or); }
+
+.da-split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+  margin: 16px 0;
+}
+
+.da-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11px;
+  color: var(--mute);
+}
+
+.da-legend span { display: inline-flex; align-items: baseline; gap: 5px; }
+.da-legend b { color: var(--ink); font-family: Poppins, sans-serif; }
+
+.da-legend i.key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  align-self: center;
+}
+
+.da-stack-bar {
+  display: flex;
+  height: 18px;
+  overflow: hidden;
+  background: rgba(18, 18, 18, 0.1);
+  transform-origin: left center;
+}
+
+.da-stack-bar i { display: block; height: 100%; width: var(--v, 0%); min-width: 2px; }
+.seg-both { background: var(--green); }
+.seg-one { background: var(--or); }
+.seg-none {
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(18, 18, 18, 0.34) 0 3px,
+    rgba(18, 18, 18, 0.1) 3px 7px
+  );
+}
+
+.da-legend-stack { display: grid; gap: 7px; margin-top: 12px; }
+.da-legend-stack li {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 12px;
+}
+.da-legend-stack b { color: var(--or-ink); }
+.da-legend-stack em {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--mute);
+  white-space: nowrap;
+}
+
+.da-note { margin: 0 0 14px; font-size: 11px; color: var(--mute); }
+
+.da-levels { display: grid; gap: 14px; margin-top: 4px; }
+
+.da-level-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid rgba(18, 18, 18, 0.72);
+}
+
+.da-level-head h4 {
+  margin: 0;
+  font: 700 15px/1.2 Poppins, sans-serif;
+  color: var(--ink);
+}
+
+.da-level-head small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--mute);
+}
+
+.da-level-head b {
+  font: 800 24px/1 Poppins, sans-serif;
+  color: var(--or-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.da-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'label value'
+    'bar bar'
+    'meta meta';
+  column-gap: 10px;
+  row-gap: 5px;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(18, 18, 18, 0.09);
+}
+
+.da-row:last-child { border-bottom: 0; }
+
+.da-row-label {
+  grid-area: label;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.da-bar {
+  grid-area: bar;
+  position: relative;
+  display: block;
+  height: 14px;
+  overflow: hidden;
+  background: rgba(18, 18, 18, 0.1);
+}
+
+.da-bar i {
+  display: block;
+  height: 100%;
+  width: var(--v, 0%);
+  background: linear-gradient(90deg, #c2410c, var(--or));
+  transform-origin: left center;
+}
+
+.da-row-value {
+  grid-area: value;
+  text-align: right;
+  font: 700 12px/1 Poppins, sans-serif;
+  color: var(--or-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.da-row-meta {
+  grid-area: meta;
+  text-align: right;
+  font-size: 10px;
+  color: var(--mute);
+  white-space: nowrap;
+}
+
+/* Scroll reveal: the panels start hidden only after viz-reveal.js arms them,
+   so the server-rendered charts are never invisible without JavaScript. */
+[data-viz].is-armed { opacity: 0; transform: translateY(16px); }
+[data-viz].is-armed .da-icon { opacity: 0; transform: scale(0.55); }
+[data-viz].is-armed .da-bar i { transform: scaleX(0); }
+[data-viz].is-armed .da-stack-bar { transform: scaleX(0); }
+
+[data-viz].is-live {
+  transition:
+    opacity 0.45s ease,
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-viz].is-live .da-icon {
+  transition:
+    opacity 0.3s ease calc(var(--i) * 8ms),
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i) * 8ms);
+}
+
+[data-viz].is-live .da-bar i {
+  transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms);
+}
+
+[data-viz].is-live .da-stack-bar {
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1) 120ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-viz].is-armed,
+  [data-viz].is-armed .da-icon,
+  [data-viz].is-armed .da-bar i,
+  [data-viz].is-armed .da-stack-bar {
+    opacity: 1;
+    transform: none;
+  }
+  [data-viz].is-live,
+  [data-viz].is-live .da-icon,
+  [data-viz].is-live .da-bar i,
+  [data-viz].is-live .da-stack-bar { transition: none; }
+}
+
+/* Wide cards: put the label beside the grid, then add columns only when the
+   remaining track has room for ~14px glyphs. Container queries keep this
+   honest when the same card renders at different widths on the page. */
+@container (min-width: 340px) {
+  .da-picto-row { grid-template-columns: 138px minmax(0, 1fr); gap: 16px; }
+}
+
+@container (min-width: 440px) {
+  .da-picto-grid { grid-template-columns: repeat(15, minmax(0, 1fr)); }
+}
+
+@container (min-width: 510px) {
+  .da-picto-grid { grid-template-columns: repeat(20, minmax(0, 1fr)); }
+}
+
+@container (min-width: 400px) {
+  .da-row {
+    grid-template-columns: minmax(120px, 224px) minmax(60px, 1fr) 58px 94px;
+    grid-template-areas: none;
+    column-gap: 10px;
+    row-gap: 0;
+  }
+  .da-row-label,
+  .da-bar,
+  .da-row-value,
+  .da-row-meta { grid-area: auto; }
+}
+
 .da-table { min-width: 640px; font-size: 13px; }
 .da-table td.da-desig { text-align: left; font-weight: 600; white-space: normal; min-width: 160px; }
 .da-table tr.da-level-row th {
@@ -2675,6 +2990,7 @@ input::placeholder,
   border-top: 2px solid var(--or-ink);
   border-bottom: 0;
 }
+.da-details { margin-top: 18px; }
 
 /* Visual summaries: charts carry the story; the original workbook tables stay
    one <details> away for anyone who needs the exact numbers. */

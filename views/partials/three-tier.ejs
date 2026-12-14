@@ -7,9 +7,10 @@
 
     <%
       const da = (vm.panchayatSummaries && vm.panchayatSummaries.dataAnalytics) || {};
-      const daSections = da.sections || [];
+      const daSections = (da.sections || []).filter((section) => section.rows && section.rows.length);
       const daTotal = da.total || {};
       const daLevelLabel = { 'Zila Panchayat': 'जिला पंचायत', 'Kshetra Panchayat': 'क्षेत्र पंचायत', 'Gram Panchayat': 'ग्राम पंचायत' };
+      const daLevelKey = { 'Zila Panchayat': 'zila', 'Kshetra Panchayat': 'kshetra', 'Gram Panchayat': 'gram' };
       const daDesigLabel = {
         'Adhyaksh': 'अध्यक्ष',
         'Contested For Adhyaksh': 'अध्यक्ष (निर्वाचन लड़े)',
@@ -20,56 +21,219 @@
         'Pradhan': 'प्रधान',
         'Contested Pradhan': 'प्रधान (निर्वाचन लड़े)'
       };
+
+      // The tracker's "Both Karyakarta Or primary" column (I) is the union of
+      // the two field-network channels, so every chart below is built from the
+      // same two columns as the source table: I for network reach, E for phone.
+      const daCell = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
+      const daPct = (part, whole) => (whole ? Math.max(0, Math.min(100, (part / whole) * 100)) : 0);
+      const daCount = daCell(daTotal.count);
+      const daPhone = daCell(daTotal.phone);
+      const daEither = daCell(daTotal.either);
+      const daBoth = Math.min(daCell(daTotal.both), daEither);
+      const daOnly = Math.max(0, daEither - daBoth);
+      const daNone = Math.max(0, daCount - daEither);
+      const daPhonePct = daPct(daPhone, daCount);
+      const daEitherPct = daPct(daEither, daCount);
+      const daBothPct = daPct(daBoth, daCount);
+      const daOnlyPct = daPct(daOnly, daCount);
+      const daNonePct = daPct(daNone, daCount);
+      const daUnit = daCount ? Math.max(1, Math.round(daCount / 100)) : 0;
+      // 100 pictogram glyphs, one per percentage point (55% -> 55 filled).
+      const daGlyphs = (pct) => Math.max(0, Math.min(100, Math.round(pct)));
+
+      const daSectionsInfo = daSections.map((section) => ({
+        section,
+        count: section.rows.reduce((sum, row) => sum + daCell(row.count), 0),
+        either: section.rows.reduce((sum, row) => sum + daCell(row.either), 0)
+      }));
+      const daShareTotal = daSectionsInfo.reduce((sum, entry) => sum + entry.count, 0) || daCount || 1;
+      let daShareCursor = 0;
+      const daShare = daSectionsInfo.map((entry, index) => {
+        const share = (entry.count / daShareTotal) * 100;
+        // Paint exactly 100 glyphs: round each tier, give the remainder to the
+        // last tier so the pictogram never drifts from the real split.
+        const glyphs = index === daSectionsInfo.length - 1
+          ? Math.max(0, 100 - daShareCursor)
+          : Math.round(share);
+        daShareCursor += glyphs;
+        return {
+          label: daLevelLabel[entry.section.level] || entry.section.level,
+          key: daLevelKey[entry.section.level] || 'gram',
+          count: entry.count,
+          share,
+          glyphs
+        };
+      });
     %>
     <% if (daSections.length) { %>
-    <div class="da-block">
+    <div class="da-block" id="data-analytics">
+      <svg class="da-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+        <symbol id="da-person" viewBox="0 0 24 24">
+          <circle cx="12" cy="6.2" r="4.3"/>
+          <path d="M3.4 23c.2-4.9 3.9-8.7 8.6-8.7s8.4 3.8 8.6 8.7z"/>
+        </symbol>
+      </svg>
+
       <h3 class="summary-title">डेटा एनालिटिक्स <span class="da-sub">(RLB)</span></h3>
-      <div class="summary-scroll">
-        <table class="summary-table da-table">
-          <thead>
-            <tr>
-              <th scope="col">स्तर / पद</th>
-              <th scope="col">कुल</th>
-              <th scope="col">फोन</th>
-              <th scope="col">कार्यकर्ता</th>
-              <th scope="col">प्राथमिक</th>
-              <th scope="col">दोनों</th>
-              <th scope="col">कोई एक</th>
-            </tr>
-          </thead>
-          <tbody>
-            <% daSections.forEach((section) => { %>
-              <tr class="da-level-row">
-                <th scope="row" colspan="7"><%= daLevelLabel[section.level] || section.level %></th>
-              </tr>
-              <% section.rows.forEach((row) => { %>
-              <tr>
-                <td class="da-desig"><%= daDesigLabel[row.designation] || row.designation %></td>
-                <td><%= num(row.count) %></td>
-                <td><%= num(row.phone) %></td>
-                <td><%= num(row.karyakarta) %></td>
-                <td><%= num(row.primary) %></td>
-                <td><%= num(row.both) %></td>
-                <td><%= num(row.either) %></td>
-              </tr>
-              <% }) %>
-            <% }) %>
-          </tbody>
-          <% if (daTotal.count) { %>
-          <tfoot>
-            <tr class="da-total-row">
-              <th scope="row">कुल</th>
-              <td><%= num(daTotal.count) %></td>
-              <td><%= num(daTotal.phone) %></td>
-              <td><%= num(daTotal.karyakarta) %></td>
-              <td><%= num(daTotal.primary) %></td>
-              <td><%= num(daTotal.both) %></td>
-              <td><%= num(daTotal.either) %></td>
-            </tr>
-          </tfoot>
-          <% } %>
-        </table>
+      <p class="da-lede">निर्वाचित प्रतिनिधियों के पास फ़ोन और ज़मीनी नेटवर्क का डेटा कितना है — आँकड़ों की जगह चिह्नों और पट्टियों में।</p>
+
+      <div class="summary-kpis da-kpis" role="group" aria-label="डेटा एनालिटिक्स की मुख्य संख्याएँ">
+        <div class="summary-kpi"><b><%= num(daCount) %></b><span>कुल पद · RLB</span></div>
+        <div class="summary-kpi"><b><%= daPhonePct.toFixed(1) %>%</b><span>फ़ोन उपलब्ध · <%= num(daPhone) %></span></div>
+        <div class="summary-kpi"><b><%= daEitherPct.toFixed(1) %>%</b><span>कार्यकर्ता या प्राथमिक · <%= num(daEither) %></span></div>
+        <div class="summary-kpi"><b><%= daBothPct.toFixed(1) %>%</b><span>दोनों में उपलब्ध · <%= num(daBoth) %></span></div>
       </div>
+
+      <figure class="da-figure" data-viz>
+        <figcaption class="da-figcap">
+          <span class="da-figcap-title">हर 100 पदों पर</span>
+          <span class="da-scale">1 चिह्न = 1% · लगभग <%= num(daUnit) %> पद</span>
+        </figcaption>
+
+        <div class="da-picto-row">
+          <div class="da-picto-copy">
+            <b class="da-picto-value"><%= daGlyphs(daPhonePct) %><span>%</span></b>
+            <span class="da-picto-name">फ़ोन उपलब्ध</span>
+            <small class="da-picto-count"><%= num(daPhone) %> पद</small>
+          </div>
+          <div class="da-picto-grid" role="img" aria-label="प्रति 100 पदों पर <%= daGlyphs(daPhonePct) %> प्रतिशत के पास फ़ोन उपलब्ध है">
+            <% for (let i = 1; i <= 100; i += 1) { %><svg class="da-icon<%= i <= daGlyphs(daPhonePct) ? ' on' : '' %>" style="--i: <%= i %>" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#da-person"/></svg><% } %>
+          </div>
+        </div>
+
+        <div class="da-picto-row is-net">
+          <div class="da-picto-copy">
+            <b class="da-picto-value"><%= daGlyphs(daEitherPct) %><span>%</span></b>
+            <span class="da-picto-name">कार्यकर्ता या प्राथमिक</span>
+            <small class="da-picto-count"><%= num(daEither) %> पद</small>
+          </div>
+          <div class="da-picto-grid" role="img" aria-label="प्रति 100 पदों पर <%= daGlyphs(daEitherPct) %> प्रतिशत कार्यकर्ता या प्राथमिक सदस्य के रूप में उपलब्ध हैं">
+            <% for (let i = 1; i <= 100; i += 1) { %><svg class="da-icon<%= i <= daGlyphs(daEitherPct) ? ' on' : '' %>" style="--i: <%= i %>" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#da-person"/></svg><% } %>
+          </div>
+        </div>
+      </figure>
+
+      <div class="da-split">
+        <figure class="da-figure da-figure-share" data-viz>
+          <figcaption class="da-figcap">
+            <span class="da-figcap-title">पद कहाँ हैं?</span>
+            <span class="da-scale">1 चिह्न = 1%</span>
+          </figcaption>
+          <div class="da-picto-grid da-share-grid" role="img" aria-label="कुल पदों का स्तरवार बँटवारा: <%= daShare.map((entry) => `${entry.label} ${entry.share.toFixed(1)} प्रतिशत`).join(', ') %>">
+            <% daShare.forEach((entry) => { %>
+              <% for (let i = 1; i <= entry.glyphs; i += 1) { %><svg class="da-icon share-<%= entry.key %>" style="--i: <%= i %>" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#da-person"/></svg><% } %>
+            <% }) %>
+          </div>
+          <p class="da-legend">
+            <% daShare.forEach((entry) => { %>
+            <span><i class="key share-<%= entry.key %>" aria-hidden="true"></i><%= entry.label %> <b><%= entry.share.toFixed(1) %>%</b> · <%= num(entry.count) %></span>
+            <% }) %>
+          </p>
+        </figure>
+
+        <div class="da-stack-block" data-viz>
+          <div class="da-figcap">
+            <span class="da-figcap-title">नेटवर्क कवरेज की बनावट</span>
+            <span class="da-scale"><%= daEitherPct.toFixed(1) %>% किसी नेटवर्क में</span>
+          </div>
+          <div class="da-stack-bar" role="img" aria-label="कुल पदों में <%= daBothPct.toFixed(1) %>% दोनों में, <%= daOnlyPct.toFixed(1) %>% सिर्फ़ एक में और <%= daNonePct.toFixed(1) %>% किसी में नहीं">
+            <i class="seg-both" style="--v: <%= daBothPct.toFixed(1) %>%"></i>
+            <i class="seg-one" style="--v: <%= daOnlyPct.toFixed(1) %>%"></i>
+            <i class="seg-none" style="--v: <%= daNonePct.toFixed(1) %>%"></i>
+          </div>
+          <ul class="da-legend da-legend-stack">
+            <li><i class="key seg-both" aria-hidden="true"></i><span>कार्यकर्ता और प्राथमिक दोनों में</span><b><%= daBothPct.toFixed(1) %>%</b><em><%= num(daBoth) %> पद</em></li>
+            <li><i class="key seg-one" aria-hidden="true"></i><span>सिर्फ़ एक में</span><b><%= daOnlyPct.toFixed(1) %>%</b><em><%= num(daOnly) %> पद</em></li>
+            <li><i class="key seg-none" aria-hidden="true"></i><span>किसी में नहीं</span><b><%= daNonePct.toFixed(1) %>%</b><em><%= num(daNone) %> पद</em></li>
+          </ul>
+        </div>
+      </div>
+
+      <p class="da-note">पट्टी = कार्यकर्ता या प्राथमिक सदस्य के रूप में उपलब्ध पद · उसी पंक्ति में उनके फ़ोन का प्रतिशत।</p>
+
+      <div class="da-levels">
+        <% daSectionsInfo.forEach((entry, levelIndex) => {
+          const levelPct = daPct(entry.either, entry.count);
+        %>
+        <section class="da-level" data-viz aria-labelledby="da-level-<%= levelIndex %>">
+          <header class="da-level-head">
+            <div>
+              <h4 id="da-level-<%= levelIndex %>"><%= daLevelLabel[entry.section.level] || entry.section.level %></h4>
+              <small><%= num(entry.count) %> पद · <%= num(entry.either) %> नेटवर्क में</small>
+            </div>
+            <b><%= levelPct.toFixed(1) %>%</b>
+          </header>
+          <div class="da-bars">
+            <% entry.section.rows.forEach((row, rowIndex) => {
+              const rowCount = daCell(row.count);
+              const rowEither = daCell(row.either);
+              const rowBoth = Math.min(daCell(row.both), rowEither);
+              const rowPct = daPct(rowEither, rowCount);
+              const rowPhonePct = daPct(daCell(row.phone), rowCount);
+              const rowLabel = daDesigLabel[row.designation] || row.designation;
+            %>
+            <div class="da-row" title="<%= rowLabel %>: कार्यकर्ता/प्राथमिक <%= num(rowEither) %> / <%= num(rowCount) %> (<%= rowPct.toFixed(1) %>%) · दोनों में <%= num(rowBoth) %> · फ़ोन <%= num(daCell(row.phone)) %>">
+              <span class="da-row-label"><%= rowLabel %></span>
+              <span class="da-bar" aria-hidden="true"><i style="--v: <%= rowPct.toFixed(1) %>%; --d: <%= rowIndex * 70 %>ms"></i></span>
+              <b class="da-row-value"><%= rowPct.toFixed(1) %>%</b>
+              <small class="da-row-meta">फ़ोन <%= rowPhonePct.toFixed(0) %>%</small>
+            </div>
+            <% }) %>
+          </div>
+        </section>
+        <% }) %>
+      </div>
+
+      <details class="summary-details da-details">
+        <summary>पूरी तालिका · डेटा एनालिटिक्स (RLB)</summary>
+        <div class="summary-scroll">
+          <table class="summary-table da-table">
+            <thead>
+              <tr>
+                <th scope="col">स्तर / पद</th>
+                <th scope="col">कुल</th>
+                <th scope="col">फोन</th>
+                <th scope="col">कार्यकर्ता</th>
+                <th scope="col">प्राथमिक</th>
+                <th scope="col">दोनों</th>
+                <th scope="col">कोई एक</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% daSections.forEach((section) => { %>
+                <tr class="da-level-row">
+                  <th scope="row" colspan="7"><%= daLevelLabel[section.level] || section.level %></th>
+                </tr>
+                <% section.rows.forEach((row) => { %>
+                <tr>
+                  <td class="da-desig"><%= daDesigLabel[row.designation] || row.designation %></td>
+                  <td><%= num(row.count) %></td>
+                  <td><%= num(row.phone) %></td>
+                  <td><%= num(row.karyakarta) %></td>
+                  <td><%= num(row.primary) %></td>
+                  <td><%= num(row.both) %></td>
+                  <td><%= num(row.either) %></td>
+                </tr>
+                <% }) %>
+              <% }) %>
+            </tbody>
+            <% if (daTotal.count) { %>
+            <tfoot>
+              <tr class="da-total-row">
+                <th scope="row">कुल</th>
+                <td><%= num(daTotal.count) %></td>
+                <td><%= num(daTotal.phone) %></td>
+                <td><%= num(daTotal.karyakarta) %></td>
+                <td><%= num(daTotal.primary) %></td>
+                <td><%= num(daTotal.both) %></td>
+                <td><%= num(daTotal.either) %></td>
+              </tr>
+            </tfoot>
+            <% } %>
+          </table>
+        </div>
+      </details>
     </div>
     <% } %>
 
