@@ -117,6 +117,30 @@ def load_lok_sabha_posts():
     else:
         raise KeyError("Could not find Lok Sabha Pravasi sheet in tracker")
 
+    # Locate columns by header so the parser survives tracker column shifts.
+    header = {}
+    status_col = saral_col = None
+    for row in sheet_root.find("m:sheetData", NS):
+        number = int(row.attrib.get("r", 0))
+        if number != 1:
+            continue
+        for cell in row.findall("m:c", NS):
+            column, value = cell_value(cell, strings)
+            if value:
+                header[column] = value.strip().lower()
+        break
+    for column, value in header.items():
+        if value == "status":
+            status_col = column
+        elif "entered on saral" in value:
+            saral_col = column
+    # Fallback to known layouts when headers are missing/unexpected.
+    if not status_col or not saral_col:
+        if sheet_name == "Cluster & Lok Sabha Pravasi":
+            status_col, saral_col = "M", "N"
+        else:
+            status_col, saral_col = "K", "L"
+
     posts = []
     for row in sheet_root.find("m:sheetData", NS):
         number = int(row.attrib.get("r", 0))
@@ -134,18 +158,10 @@ def load_lok_sabha_posts():
             level = "Lok Sabha Pravasi"
         else:
             continue
-        # New tracker layout ("Cluster & Lok Sabha Pravasi"): L=Status, M=Entered on SARAL.
-        # Older layout ("Lok Sabha Pravasi"): K=Status, L=Entered on SARAL.
-        if sheet_name == "Cluster & Lok Sabha Pravasi":
-            status = cells.get("L", "")
-            saral = cells.get("M", "")
-        else:
-            status = cells.get("K", "")
-            saral = cells.get("L", "")
         posts.append({
             "level": level,
-            "status": status,
-            "saral": saral,
+            "status": cells.get(status_col, ""),
+            "saral": cells.get(saral_col, ""),
         })
     return posts
 
