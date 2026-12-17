@@ -3939,3 +3939,99 @@ body.map-hidden #map {
   visibility: visible;
 }
 
+
+/* ---------- step dot navigation ---------- */
+.step-dots {
+  position: fixed;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 90;
+  padding: 10px 6px;
+  pointer-events: none;
+}
+.step-dots .step-dot {
+  pointer-events: auto;
+  position: relative;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border: 2px solid rgba(18, 18, 18, 0.28);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.72);
+  cursor: pointer;
+  transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.step-dots .step-dot:hover,
+.step-dots .step-dot:focus-visible {
+  transform: scale(1.35);
+  border-color: var(--or);
+  background: rgba(255, 98, 0, 0.18);
+  outline: none;
+}
+.step-dots .step-dot.on {
+  background: var(--or);
+  border-color: var(--or);
+  box-shadow: 0 0 0 3px rgba(255, 98, 0, 0.16);
+}
+.step-dots .step-dot .step-dot-label {
+  position: absolute;
+  right: calc(100% + 12px);
+  top: 50%;
+  transform: translateY(-50%) translateX(4px);
+  background: #1a1a1a;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1;
+  font-weight: 600;
+  padding: 7px 10px;
+  border-radius: 6px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  box-shadow: 0 6px 16px rgba(0,0,0,0.18);
+}
+.step-dots .step-dot .step-dot-label::after {
+  content: "";
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 5px solid transparent;
+  border-left-color: #1a1a1a;
+}
+.step-dots .step-dot:hover .step-dot-label,
+.step-dots .step-dot:focus-visible .step-dot-label {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+@media (max-width: 900px) {
+  .step-dots {
+    right: 8px;
+    gap: 8px;
+    padding: 8px 4px;
+  }
+  .step-dots .step-dot {
+    width: 10px;
+    height: 10px;
+  }
+}
+@media (max-width: 600px) {
+  .step-dots {
+    right: 4px;
+    gap: 7px;
+  }
+  .step-dots .step-dot .step-dot-label {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .step-dots .step-dot,
+  .step-dots .step-dot .step-dot-label {
+    transition: none;
+  }
+}

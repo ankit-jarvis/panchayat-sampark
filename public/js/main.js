@@ -128,6 +128,34 @@ map.setOnDistrictSelect((district) => {
 });
 
 const steps = [...document.querySelectorAll('.step')];
+const stepDotsNav = document.getElementById('step-dots');
+const stepDots = steps.map((step, index) => {
+  if (!step.id) step.id = `step-${index + 1}`;
+  const label = step.dataset.nav || step.querySelector('h1, h2, h3')?.textContent?.trim() || `Panel ${index + 1}`;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'step-dot';
+  btn.dataset.stepDot = step.id;
+  btn.setAttribute('aria-label', label);
+  btn.innerHTML = `<span class="step-dot-label" aria-hidden="true">${esc(label)}</span>`;
+  btn.addEventListener('click', () => {
+    step.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start',
+    });
+  });
+  stepDotsNav?.appendChild(btn);
+  return btn;
+});
+
+function syncStepDots(activeStep) {
+  stepDots.forEach((dot, i) => {
+    const on = steps[i] === activeStep;
+    dot.classList.toggle('on', on);
+    dot.setAttribute('aria-current', on ? 'true' : 'false');
+  });
+}
+syncStepDots(steps.find((s) => s.classList.contains('on')) || steps[0] || null);
 const panel = document.getElementById('panel');
 const select = document.getElementById('sel');
 const searchInput = document.getElementById('q');
@@ -282,6 +310,7 @@ function applyScrollState(force = false, chosenStep = null) {
   if (!step || (!force && step === currentStep)) return;
   currentStep = step;
   for (const candidate of steps) candidate.classList.toggle('on', candidate === step);
+  syncStepDots(step);
   const mode = step.dataset.m || 'dt';
   const mapHidden = step.hasAttribute('data-map-hidden');
   // Full-width sections paint over the map; defer the expensive D3 mode work
