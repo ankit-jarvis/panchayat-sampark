@@ -88,6 +88,12 @@ try {
   check('page embeds the boot payload', html.includes('id="boot"'));
   check('page never references a blob URL', !html.includes('blob:'));
   check('page links local D3 vendor build', html.includes('/vendor/d3.min.js'));
+  check('page mounts the three.js WebGL canvas behind the SVG hit layer',
+    html.includes('<canvas id="map3d"') &&
+    html.includes('<svg id="svg" data-m="campaign"') &&
+    html.indexOf('id="map3d"') < html.indexOf('id="svg"'));
+  check('page declares the three.js import map',
+    html.includes('type="importmap"') && html.includes('"three": "/vendor/three.module.js"'));
   check('dashboard omits source citations',
     !html.includes('class="src"') && !html.includes('स्रोत:') &&
     !html.includes('.csv') && !html.includes('.geojson'));
@@ -321,6 +327,7 @@ try {
     ['/css/app.css', '#map'],
     ['/js/main.js', 'createMap'],
     ['/js/map.js', 'createMap'],
+    ['/js/three-map.js', 'WebGLRenderer'],
     ['/js/network.js', 'createVillageNetwork'],
     ['/js/theme.js', 'theme-toggle'],
     ['/js/ui-motion.js', 'IntersectionObserver'],
@@ -332,6 +339,9 @@ try {
     ['/pc-appointments.json', '"pcs"'],
     ['/vendor/d3.min.js', 'd3'],
     ['/vendor/topojson-client.min.js', 'topojson'],
+    ['/vendor/three.module.js', 'WebGLRenderer'],
+    ['/vendor/three.core.js', 'BufferGeometry'],
+    ['/vendor/SVGLoader.js', 'SVGLoader'],
   ]) {
     const asset = await get(path);
     const body = await asset.text();

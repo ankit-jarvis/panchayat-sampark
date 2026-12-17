@@ -257,11 +257,31 @@ textarea {
   transition: opacity 260ms ease, visibility 0s linear 0s;
 }
 
+/* three.js WebGL paint layer. Pointer events pass through to the SVG hit
+   layer underneath, which keeps every tooltip and click target unchanged. */
+#map3d {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  z-index: 1;
+}
+
 #svg {
   width: 100%;
   height: 100%;
   display: block;
   touch-action: none;
+}
+
+/* Once WebGL is live the SVG is invisible but still fully interactive:
+   opacity:0 does not affect hit testing or D3's zoom gestures. */
+#map.three-active #svg {
+  position: relative;
+  z-index: 2;
+  opacity: 0;
 }
 
 /* The opening view is the six-zone hero. Hide finer boundaries in markup so

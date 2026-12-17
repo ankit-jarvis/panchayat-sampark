@@ -1,6 +1,9 @@
 // D3 map: state layers, real choropleths, per-AC village drill-down.
 // Geometry is loaded lazily; only the assembly/district/parliament layers are
 // fetched up front. Villages arrive one AC at a time (~15–60 KB gzipped).
+// The SVG below stays the interaction layer; three-map.js mirrors what it
+// paints into a WebGL canvas. The village network has its own SVG renderer.
+import { createThreeMap } from './three-map.js';
 const ORANGE = ['#3a2417', '#5c2f15', '#8a3d10', '#c24d0a', '#ff6200'];
 // Drill-down villages: transparent for the lowest join count, deep orange for the highest.
 const VILLAGE_ORANGE = [
@@ -31,6 +34,41 @@ export function createMap({ boot }) {
   };
   const tip = document.getElementById('tip');
   const mapEl = document.getElementById('map');
+  const threeMap = createThreeMap({
+    canvas: document.getElementById('map3d'),
+    mapEl,
+    layers,
+    svg: svg.node(),
+  });
+  // Every visual change D3 makes (fills, classes, mode, zoom transform, new
+  // drill-down paths) is an attribute change on the SVG. Watching the subtree
+  // keeps the WebGL layer in lockstep without touching each draw function.
+  if (window.MutationObserver) {
+    const scheduleThreeSync = (records) => {
+      // A zoom gesture only changes #g's transform: reuse cached geometry and
+      // just move the WebGL scene instead of re-reading every SVG cell.
+      const zoomOnly = records.length && records.every(
+        (record) =>
+          record.type === 'attributes' &&
+          record.attributeName === 'transform' &&
+          record.target.id === 'g',
+      );
+      if (zoomOnly) threeMap.applyTransform();
+      else threeMap.scheduleSync();
+    };
+    new MutationObserver(scheduleThreeSync).observe(svg.node(), {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['style', 'class', 'd', 'transform', 'data-m'],
+      childList: true,
+      characterData: true,
+    });
+    new MutationObserver(scheduleThreeSync).observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    });
+  }
+
   const legendEl = document.getElementById('legend');
   const statEl = document.getElementById('mapstat');
   const descEl = document.getElementById('map-svg-desc');
@@ -966,6 +1004,7 @@ export function createMap({ boot }) {
       .filter((event) => event.type !== 'wheel')
       .on('zoom', (event) => {
         g.attr('transform', event.transform);
+        threeMap.applyTransform();
       });
     svg.call(state.zoom);
     svg.on('dblclick.zoom', null);
@@ -1027,6 +1066,7 @@ export function createMap({ boot }) {
     applyFills();
     renderLegend(state.mode);
     renderStat(state.mode);
+    threeMap.resize(state.width, state.height);
   }
 
   // -------------------------------------------------------------------- modes

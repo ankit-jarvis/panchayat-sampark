@@ -26,7 +26,14 @@
     }, 2500);
   })();
 </script>
-<link rel="stylesheet" href="/css/app.css?v=<%= vm.v %>&amp;ui=48">
+<script type="importmap">
+{
+  "imports": {
+    "three": "/vendor/three.module.js"
+  }
+}
+</script>
+<link rel="stylesheet" href="/css/app.css?v=<%= vm.v %>&amp;ui=49">
 <script src="/js/zoom-check.js" defer></script>
 <script src="/js/theme.js?v=<%= vm.v %>&amp;ui=2" defer></script>
 <script src="/vendor/gsap.min.js?v=<%= vm.v %>&amp;ui=1" defer></script>
