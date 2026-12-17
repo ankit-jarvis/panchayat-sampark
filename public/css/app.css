@@ -2646,6 +2646,10 @@ input::placeholder,
   text-align: left;
 }
 
+.summary-table thead th:not(:first-child) {
+  text-align: right;
+}
+
 .summary-table tbody th {
   text-align: left;
   font-weight: 700;
